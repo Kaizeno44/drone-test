@@ -4,19 +4,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mô phỏng Sát hạch Bay Hình Số 8 (2D / FPV)</title>
+  <title>Mô phỏng Sát hạch Bay Hình Số 8 (2D / 3D WebGL)</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <style>
     :root {
-      --bg: #111418;
-      --panel: #181c22;
-      --surface: #1f252e;
-      --border: #2c3440;
-      --text: #dce3ec;
-      --muted: #8a96a8;
-      --accent: #2f81f7;
-      --ok: #2ea043;
-      --warn: #d29922;
-      --err: #f85149;
+      --bg: #0a0d12;
+      --bg-elev: #10151d;
+      --panel: #131923;
+      --surface: #1a2230;
+      --surface-hover: #222c3d;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #e6edf5;
+      --muted: #8b9bb0;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
@@ -27,38 +35,50 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      background: var(--bg);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #111827 0%, var(--bg) 55%);
       color: var(--text);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       overflow-x: hidden;
       font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
     }
 
     header {
-      background: var(--panel);
+      background: rgba(16, 21, 29, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
+      padding: 10px 18px 0;
       position: sticky;
       top: 0;
       z-index: 40;
     }
 
     .topbar {
+      max-width: 1360px;
+      margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
     }
 
     .title-block h1 {
-      font-size: 15px;
-      font-weight: 600;
-      color: #f0f4f8;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
     }
 
     .title-block p {
@@ -75,52 +95,49 @@
       flex-wrap: wrap;
     }
 
-    select,
-    button,
-    input {
-      font-family: inherit;
-    }
+    select, button, input { font-family: inherit; }
 
     .ctrl-select {
       background: var(--surface);
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 6px 9px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
       font-size: 12px;
+      font-weight: 500;
       outline: none;
       cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
     }
 
-    .ctrl-select:focus {
-      border-color: var(--accent);
-    }
+    .ctrl-select:hover { background: var(--surface-hover); }
+    .ctrl-select:focus { border-color: var(--accent); }
 
     .tabs {
+      max-width: 1360px;
+      margin: 10px auto 0;
       display: flex;
-      gap: 4px;
-      margin-top: 10px;
-      border-bottom: 1px solid var(--border);
+      gap: 6px;
       overflow-x: auto;
+      scrollbar-width: none;
     }
+
+    .tabs::-webkit-scrollbar { display: none; }
 
     .tab-btn {
       background: transparent;
       color: var(--muted);
       border: none;
       border-bottom: 2px solid transparent;
-      padding: 8px 12px;
+      padding: 9px 14px;
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      margin-bottom: -1px;
       white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
     }
 
-    .tab-btn:hover {
-      color: var(--text);
-    }
-
+    .tab-btn:hover { color: #f1f5f9; }
     .tab-btn.active {
       color: #ffffff;
       border-bottom-color: var(--accent);
@@ -129,109 +146,104 @@
     main {
       flex: 1;
       width: 100%;
-      max-width: 1320px;
+      max-width: 1360px;
       margin: 0 auto;
-      padding: 12px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
 
-    .tab-panel {
-      display: none;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .tab-panel.active {
-      display: flex;
-    }
+    .tab-panel { display: none; flex-direction: column; gap: 14px; }
+    .tab-panel.active { display: flex; }
 
     .grid-2 {
       display: grid;
-      grid-template-columns: 1fr 330px;
-      gap: 12px;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 14px;
       align-items: start;
     }
 
-    @media (max-width: 940px) {
-      .grid-2 {
-        grid-template-columns: 1fr;
-      }
+    @media (max-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      header { padding: 10px 12px 0; }
+      main { padding: 10px; }
     }
 
     .box {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
       overflow: hidden;
     }
 
     .box-head {
-      padding: 8px 12px;
+      padding: 10px 14px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      background: #14181e;
+      background: rgba(255, 255, 255, 0.02);
     }
 
     .box-title {
       font-size: 12.5px;
       font-weight: 600;
-      color: #edf2f7;
+      color: #f1f5f9;
+      letter-spacing: 0.01em;
     }
 
-    .box-body {
-      padding: 12px;
-    }
+    .box-body { padding: 14px; }
 
     .tag {
       font-family: var(--mono);
       font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 4px;
+      padding: 3px 8px;
+      border-radius: 99px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
+      white-space: nowrap;
     }
 
     .tag.ok {
-      border-color: rgba(46, 160, 67, 0.6);
-      color: #7ee787;
-      background: rgba(46, 160, 67, 0.12);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
     }
 
     .stage {
       position: relative;
       display: flex;
       align-items: stretch;
-      background: #0d1014;
+      background: #090c10;
       touch-action: none;
     }
 
     .viewport-grid {
       flex: 1;
+      min-width: 0;
       display: grid;
       grid-template-columns: 1fr;
-      min-height: 260px;
+      min-height: 300px;
       max-height: 62vh;
-      background: #0d1014;
+      background: #090c10;
     }
 
     .viewport-grid.split {
       grid-template-columns: 1fr 1fr;
-      gap: 1px;
-      background: var(--border);
+      gap: 2px;
+      background: rgba(255, 255, 255, 0.08);
     }
 
     @media (max-width: 680px) {
       .viewport-grid.split {
         grid-template-columns: 1fr;
         grid-template-rows: 1fr 1fr;
-        max-height: 70vh;
+        max-height: 68vh;
       }
     }
 
@@ -239,19 +251,18 @@
       position: relative;
       width: 100%;
       height: 100%;
-      min-height: 240px;
+      min-height: 250px;
       aspect-ratio: 16 / 10;
-      background: #0d1014;
+      background: #090c10;
+      overflow: hidden;
     }
 
     .viewport-grid.split .canvas-wrap {
       aspect-ratio: auto;
-      min-height: 220px;
+      min-height: 240px;
     }
 
-    .canvas-wrap.hidden {
-      display: none;
-    }
+    .canvas-wrap.hidden { display: none; }
 
     canvas.field-canvas {
       width: 100%;
@@ -263,44 +274,49 @@
 
     .view-badge {
       position: absolute;
-      top: 6px;
+      top: 8px;
       left: 8px;
       font-family: var(--mono);
       font-size: 10px;
-      color: #cbd5e1;
-      background: rgba(13, 16, 20, 0.78);
-      border: 1px solid var(--border);
-      padding: 2px 6px;
-      border-radius: 3px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(10, 13, 18, 0.72);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 3px 8px;
+      border-radius: 4px;
       pointer-events: none;
     }
 
+    /* Thanh do cao Z ben phai - khong bi cut chu */
     .alt-col {
-      width: 52px;
-      background: #14181e;
+      width: 62px;
+      background: var(--bg-elev);
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 8px 4px;
+      padding: 10px 6px;
       user-select: none;
       flex-shrink: 0;
     }
 
     .alt-label {
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 9.5px;
+      font-weight: 700;
       color: var(--muted);
-      margin-bottom: 6px;
+      margin-bottom: 8px;
+      letter-spacing: 0.04em;
     }
 
     .alt-track {
       position: relative;
       flex: 1;
-      width: 20px;
-      background: #0d1014;
-      border: 1px solid var(--border);
-      border-radius: 3px;
+      width: 22px;
+      background: #0a0d12;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
       overflow: hidden;
     }
 
@@ -308,7 +324,7 @@
       position: absolute;
       left: 0;
       right: 0;
-      background: rgba(46, 160, 67, 0.22);
+      background: rgba(16, 185, 129, 0.24);
       border-top: 1px dashed var(--ok);
       border-bottom: 1px dashed var(--ok);
     }
@@ -317,7 +333,7 @@
       position: absolute;
       left: 0;
       right: 0;
-      height: 1px;
+      height: 2px;
       background: var(--ok);
     }
 
@@ -325,182 +341,176 @@
       position: absolute;
       left: 0;
       right: 0;
-      height: 4px;
-      background: var(--accent);
+      height: 5px;
+      background: #60a5fa;
+      border-radius: 2px;
       transition: bottom 0.05s linear;
     }
 
     .alt-num {
       font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      margin-top: 6px;
-      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-top: 8px;
+      color: #f8fafc;
     }
 
+    /* Thanh HUD 5 o kieu dong ho buong lai */
     .hud-bar {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 1px;
-      background: var(--border);
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--bg-elev);
       border-bottom: 1px solid var(--border);
     }
 
     @media (max-width: 600px) {
       .hud-bar {
         grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        padding: 8px;
       }
     }
 
     .hud-cell {
-      background: #14181e;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
       padding: 7px 8px;
       text-align: center;
     }
 
     .hud-k {
-      font-size: 10px;
+      font-size: 9.5px;
+      font-weight: 600;
       color: var(--muted);
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.06em;
     }
 
     .hud-v {
       font-family: var(--mono);
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 700;
       margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
     }
 
-    .c-ok {
-      color: var(--ok);
-    }
-
-    .c-warn {
-      color: var(--warn);
-    }
-
-    .c-err {
-      color: var(--err);
-    }
-
-    .c-accent {
-      color: #58a6ff;
-    }
+    .c-ok { color: var(--ok); }
+    .c-warn { color: var(--warn); }
+    .c-err { color: var(--err); }
+    .c-accent { color: #60a5fa; }
 
     .toast {
       position: absolute;
-      top: 10px;
+      top: 12px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(20, 24, 30, 0.94);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 5px 11px;
-      border-radius: 4px;
+      background: rgba(16, 21, 29, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-strong);
+      color: #f8fafc;
+      padding: 6px 14px;
+      border-radius: 99px;
       font-size: 12px;
+      font-weight: 600;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.18s;
       white-space: nowrap;
-      max-width: 92%;
+      max-width: 90%;
       overflow: hidden;
       text-overflow: ellipsis;
       z-index: 15;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
     }
 
-    .toast.show {
-      opacity: 1;
-    }
-
-    .toast.warn {
-      border-color: var(--warn);
-      color: #f2cc60;
-    }
-
-    .toast.danger {
-      border-color: var(--err);
-      color: #ffa198;
-    }
-
-    .toast.success {
-      border-color: var(--ok);
-      color: #7ee787;
-    }
+    .toast.show { opacity: 1; }
+    .toast.warn { border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
+    .toast.danger { border-color: rgba(239, 68, 68, 0.75); color: #fecaca; }
+    .toast.success { border-color: rgba(16, 185, 129, 0.65); color: #a7f3d0; }
 
     .layer-bar {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      padding: 8px 12px;
-      background: #14181e;
+      padding: 10px 12px;
+      background: var(--bg-elev);
       border-top: 1px solid var(--border);
       align-items: center;
     }
 
     .layer-btn {
       font-size: 11.5px;
-      padding: 4px 9px;
-      border-radius: 4px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 99px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
       cursor: pointer;
       user-select: none;
+      transition: all 0.15s;
     }
 
+    .layer-btn:hover { color: var(--text); border-color: var(--border-strong); }
     .layer-btn.on {
-      border-color: var(--accent);
-      color: #e6edf3;
-      background: rgba(47, 129, 247, 0.14);
+      border-color: rgba(59, 130, 246, 0.6);
+      color: #dbeafe;
+      background: var(--accent-soft);
     }
 
     .spec-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
+      gap: 7px;
       margin-bottom: 10px;
     }
 
     .spec-cell {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 6px 8px;
+      border-radius: 7px;
+      padding: 7px 9px;
     }
 
     .spec-cell span {
       display: block;
-      font-size: 10.5px;
+      font-size: 10px;
       color: var(--muted);
+      margin-bottom: 2px;
     }
 
     .spec-cell strong {
       font-family: var(--mono);
       font-size: 11.5px;
-      color: #f0f4f8;
+      color: #f8fafc;
     }
 
     .zone-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      max-height: 430px;
+      gap: 7px;
+      max-height: 440px;
       overflow-y: auto;
+      padding-right: 3px;
     }
 
     .zone-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 8px 10px;
+      border-radius: 7px;
+      padding: 9px 11px;
       cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
     }
 
-    .zone-card:hover,
+    .zone-card:hover { background: var(--surface-hover); }
     .zone-card.selected {
       border-color: var(--accent);
-      background: rgba(47, 129, 247, 0.08);
+      background: rgba(59, 130, 246, 0.1);
     }
 
     .zone-head {
@@ -510,7 +520,7 @@
       gap: 6px;
       font-size: 12px;
       font-weight: 600;
-      color: #f0f4f8;
+      color: #f8fafc;
     }
 
     .zone-desc {
@@ -521,109 +531,93 @@
     }
 
     .zone-note {
-      margin-top: 5px;
-      font-size: 11px;
-      color: #e3b341;
+      margin-top: 6px;
+      font-size: 10.5px;
+      color: #fcd34d;
       font-family: var(--mono);
     }
 
+    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 6px 10px;
-      border-radius: 5px;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
       font-size: 12px;
       font-weight: 600;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--text);
       cursor: pointer;
       user-select: none;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
     }
 
-    .btn:hover:not(:disabled) {
-      border-color: #4b5563;
-      background: #272f3a;
-    }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: rgba(255, 255, 255, 0.25); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
 
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #fff;
+      color: #ffffff;
     }
-
-    .btn-primary:hover:not(:disabled) {
-      background: #256bd1;
-      border-color: #256bd1;
-    }
+    .btn-primary:hover:not(:disabled) { background: #2563eb; border-color: #2563eb; }
 
     .btn-ok {
       background: var(--ok);
       border-color: var(--ok);
-      color: #fff;
+      color: #ffffff;
     }
-
-    .btn-ok:hover:not(:disabled) {
-      background: #268938;
-      border-color: #268938;
-    }
+    .btn-ok:hover:not(:disabled) { background: #059669; border-color: #059669; }
 
     .btn-err {
-      background: rgba(248, 81, 73, 0.14);
-      border-color: rgba(248, 81, 73, 0.45);
-      color: #ffa198;
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
     }
+    .btn-err:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.7); }
 
-    .btn-err:hover:not(:disabled) {
-      background: rgba(248, 81, 73, 0.24);
-    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 7px; }
 
     .seg-group {
       display: inline-flex;
+      background: #0d1118;
       border: 1px solid var(--border);
-      border-radius: 5px;
-      overflow: hidden;
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
     }
 
     .seg-btn {
-      background: var(--surface);
+      background: transparent;
       color: var(--muted);
       border: none;
-      border-right: 1px solid var(--border);
-      padding: 5px 9px;
+      border-radius: 5px;
+      padding: 5px 10px;
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+      transition: all 0.15s;
     }
 
-    .seg-btn:last-child {
-      border-right: none;
-    }
-
+    .seg-btn:hover { color: var(--text); }
     .seg-btn.active {
       background: var(--accent);
-      color: #fff;
+      color: #ffffff;
     }
 
+    /* Cum dieu khien Joystick Mode 2 */
     .stick-deck {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      background: #14181e;
+      gap: 14px;
+      padding: 14px 18px;
+      background: var(--bg-elev);
       border-top: 1px solid var(--border);
       user-select: none;
       touch-action: none;
@@ -633,52 +627,44 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
     }
 
     .stick-lbl {
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
       color: var(--muted);
     }
 
     .stick-base {
-      width: 110px;
-      height: 110px;
+      width: 114px;
+      height: 114px;
       border-radius: 50%;
-      background: #0d1014;
-      border: 1px solid #384252;
+      background: radial-gradient(circle at 50% 50%, #151c28 0%, #0b0f16 74%);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(255, 255, 255, 0.02);
       position: relative;
       touch-action: none;
     }
 
-    .stick-h,
-    .stick-v {
+    .stick-h, .stick-v {
       position: absolute;
-      background: #262e3a;
+      background: rgba(148, 163, 184, 0.16);
       pointer-events: none;
     }
 
-    .stick-h {
-      left: 10%;
-      right: 10%;
-      top: 50%;
-      height: 1px;
-    }
-
-    .stick-v {
-      top: 10%;
-      bottom: 10%;
-      left: 50%;
-      width: 1px;
-    }
+    .stick-h { left: 12%; right: 12%; top: 50%; height: 1px; }
+    .stick-v { top: 12%; bottom: 12%; left: 50%; width: 1px; }
 
     .stick-knob {
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      background: #2b3544;
-      border: 2px solid var(--accent);
+      background: radial-gradient(circle at 35% 30%, #475569, #1e293b);
+      border: 2px solid #60a5fa;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
       position: absolute;
       left: 50%;
       top: 50%;
@@ -690,9 +676,9 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       flex: 1;
-      max-width: 240px;
+      max-width: 260px;
     }
 
     .hint-text {
@@ -700,51 +686,44 @@
       font-size: 10.5px;
       color: var(--muted);
       text-align: center;
-      line-height: 1.4;
+      line-height: 1.45;
     }
 
     @media (max-width: 520px) {
-      .stick-base {
-        width: 96px;
-        height: 96px;
-      }
-
-      .stick-knob {
-        width: 34px;
-        height: 34px;
-      }
-
-      .stick-deck {
-        padding: 10px 8px;
-      }
+      .stick-base { width: 98px; height: 98px; }
+      .stick-knob { width: 34px; height: 34px; }
+      .stick-deck { padding: 12px 10px; gap: 8px; }
     }
 
     .phase-row {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 12px;
     }
 
     .phase-tag {
       font-family: var(--mono);
-      font-size: 10.5px;
-      padding: 3px 7px;
-      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      text-align: center;
+      padding: 5px 4px;
+      border-radius: 5px;
       background: var(--surface);
       color: var(--muted);
       border: 1px solid var(--border);
     }
 
     .phase-tag.current {
-      color: #fff;
+      color: #ffffff;
       border-color: var(--accent);
-      background: rgba(47, 129, 247, 0.16);
+      background: var(--accent-soft);
     }
 
     .phase-tag.done {
-      color: #7ee787;
-      border-color: rgba(46, 160, 67, 0.5);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.1);
     }
 
     .check-list {
@@ -760,22 +739,20 @@
       gap: 8px;
       font-size: 12px;
       background: var(--surface);
-      padding: 6px 9px;
-      border-radius: 4px;
+      padding: 7px 10px;
+      border-radius: 6px;
       border: 1px solid var(--border);
       cursor: pointer;
     }
 
-    .check-item input {
-      accent-color: var(--ok);
-    }
+    .check-item input { accent-color: var(--ok); width: 14px; height: 14px; }
 
     .log-list {
-      max-height: 195px;
+      max-height: 185px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
       font-size: 11.5px;
     }
 
@@ -783,30 +760,22 @@
       display: flex;
       justify-content: space-between;
       gap: 8px;
-      padding: 5px 8px;
+      padding: 6px 9px;
       background: var(--surface);
-      border-radius: 4px;
+      border-radius: 6px;
       border-left: 3px solid var(--accent);
     }
 
-    .log-row.warn {
-      border-left-color: var(--warn);
-    }
-
-    .log-row.danger {
-      border-left-color: var(--err);
-    }
-
-    .log-row.success {
-      border-left-color: var(--ok);
-    }
+    .log-row.warn { border-left-color: var(--warn); }
+    .log-row.danger { border-left-color: var(--err); }
+    .log-row.success { border-left-color: var(--ok); }
 
     .chart-canvas {
       width: 100%;
-      height: 125px;
+      height: 130px;
       display: block;
-      background: #0d1014;
-      border-radius: 4px;
+      background: #090c10;
+      border-radius: 7px;
       border: 1px solid var(--border);
     }
 
@@ -815,8 +784,8 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
-      padding: 9px 12px;
-      background: #14181e;
+      padding: 10px 12px;
+      background: var(--bg-elev);
       border-top: 1px solid var(--border);
     }
 
@@ -827,60 +796,45 @@
     }
 
     .result-box {
-      padding: 10px;
-      border-radius: 5px;
+      padding: 14px;
+      border-radius: 8px;
       text-align: center;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
     }
 
-    .result-box.pass {
-      border-color: var(--ok);
-      background: rgba(46, 160, 67, 0.12);
-    }
-
-    .result-box.fail {
-      border-color: var(--err);
-      background: rgba(248, 81, 73, 0.12);
-    }
+    .result-box.pass { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.1); }
+    .result-box.fail { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.1); }
 
     .field-row {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
       margin-bottom: 10px;
     }
 
-    .field-row label {
-      font-size: 11.5px;
-      color: var(--muted);
-    }
+    .field-row label { font-size: 11.5px; color: var(--muted); }
 
     .text-input {
       background: var(--surface);
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 6px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
       font-size: 12px;
       outline: none;
     }
 
-    .text-input:focus {
-      border-color: var(--accent);
-    }
+    .text-input:focus { border-color: var(--accent); }
 
-    .file-input-wrap {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .file-input-wrap { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .modal-bg {
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -888,54 +842,39 @@
       padding: 14px;
     }
 
-    .modal-bg.open {
-      display: flex;
-    }
+    .modal-bg.open { display: flex; }
 
     .modal-card {
       background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
       max-width: 660px;
       width: 100%;
       max-height: 84vh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
     }
 
     .modal-body {
-      padding: 14px 16px;
+      padding: 16px 18px;
       overflow-y: auto;
-      line-height: 1.6;
+      line-height: 1.65;
       font-size: 12.5px;
     }
 
-    .modal-body h3 {
-      color: #f0f4f8;
-      font-size: 13px;
-      margin: 12px 0 5px;
-    }
-
-    .modal-body h3:first-child {
-      margin-top: 0;
-    }
-
-    .modal-body ul {
-      padding-left: 18px;
-      margin-bottom: 8px;
-    }
-
-    .modal-body li {
-      margin-bottom: 4px;
-    }
+    .modal-body h3 { color: #f8fafc; font-size: 13.5px; margin: 14px 0 6px; }
+    .modal-body h3:first-child { margin-top: 0; }
+    .modal-body ul { padding-left: 18px; margin-bottom: 8px; }
+    .modal-body li { margin-bottom: 5px; }
 
     footer {
       text-align: center;
       font-family: var(--mono);
       font-size: 11px;
       color: var(--muted);
-      padding: 10px 14px 14px;
+      padding: 12px 14px 16px;
       border-top: 1px solid var(--border);
       margin-top: auto;
     }
@@ -1058,8 +997,9 @@
                 <div class="view-badge">TOP-DOWN 2D</div>
               </div>
               <div id="wrapFPV" class="canvas-wrap">
-                <canvas id="fpvCanvas" class="field-canvas" style="cursor:grab;"></canvas>
-                <div id="badge3DView" class="view-badge">CHASE CAM • Kéo để xoay cam</div>
+                <canvas id="webglCanvas" class="field-canvas" style="position:absolute;inset:0;"></canvas>
+                <canvas id="fpvCanvas" class="field-canvas" style="position:relative;z-index:2;cursor:grab;background:transparent;"></canvas>
+                <div id="badge3DView" class="view-badge" style="z-index:3;">GÓC NHÌN 3 (3D) • Kéo xoay cam</div>
               </div>
             </div>
             <div id="simToast" class="toast">Sẵn sàng</div>
@@ -1156,8 +1096,8 @@
                 <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Hệ quy chiếu điều
                   khiển</label>
                 <select id="controlFrameSelect" class="ctrl-select" style="width:100%; margin-bottom:8px;">
-                  <option value="camera" selected>Theo góc nhìn Camera (Tự động theo hướng cam)</option>
-                  <option value="nose">Theo mũi Drone (Chuẩn FPV)</option>
+                  <option value="drone_cam" selected>Theo hướng Camera / Mũi Drone (Chuẩn drone thật)</option>
+                  <option value="camera">Theo hướng nhìn màn hình (VLOS)</option>
                   <option value="field">Cố định theo mặt sân 2D</option>
                 </select>
               </div>
@@ -2153,6 +2093,578 @@
         camCtrl.pitchOffset = -1.15; // cui thang xuong bai dap H-Pad
       });
 
+      // =========================================================================
+      // ENGINE DO HOA WEBGL 3D (THREE.JS) SAC NET + BONG DO THAT + FALLBACK OFFLINE
+      // =========================================================================
+      const webglCanvas = document.getElementById('webglCanvas');
+      const gl3d = {
+        ready: false,
+        renderer: null,
+        scene: null,
+        camera: null,
+        droneGroup: null,
+        rotors: [],
+        nadirRing: null,
+        nadirBeam: null,
+        coneMeshes: [],
+        coneNextRing: null,
+        dynamicGroup: null,
+        windSockMesh: null,
+        apronMesh: null,
+        trackSig: '',
+        profileSig: ''
+      };
+
+      function makeFieldTexture2K(p) {
+        const tc = document.createElement('canvas');
+        tc.width = 2048;
+        tc.height = 1566;
+        const c = tc.getContext('2d');
+        const sx = tc.width / p.fieldW;
+        const sy = tc.height / p.fieldH;
+
+        // Nen nhua duong xam dam co hat nham thuc te
+        c.fillStyle = '#2d333b';
+        c.fillRect(0, 0, tc.width, tc.height);
+        for (let i = 0; i < 16000; i++) {
+          const v = 38 + Math.floor(Math.random() * 24);
+          c.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
+          c.fillRect(Math.random() * tc.width, Math.random() * tc.height, 2.5, 2.5);
+        }
+
+        // Khe co gian be tong moi 5m
+        c.strokeStyle = 'rgba(255,255,255,0.06)';
+        c.lineWidth = 2;
+        for (let x = 0; x <= p.fieldW; x += 5) {
+          c.beginPath(); c.moveTo(x * sx, 0); c.lineTo(x * sx, tc.height); c.stroke();
+        }
+        for (let y = 0; y <= p.fieldH; y += 5) {
+          c.beginPath(); c.moveTo(0, y * sy); c.lineTo(tc.width, y * sy); c.stroke();
+        }
+
+        // Vung an toan sau duong do (gach cheo nhe)
+        c.fillStyle = 'rgba(239, 68, 68, 0.14)';
+        c.fillRect(0, p.safetyLineY * sy, tc.width, (p.fieldH - p.safetyLineY) * sy);
+
+        // Vien khu thao tac 30x20m
+        c.strokeStyle = 'rgba(241, 245, 249, 0.85)';
+        c.lineWidth = 5;
+        c.setLineDash([18, 12]);
+        c.strokeRect(p.activeMarginX * sx, p.activeMarginTop * sy, (p.fieldW - p.activeMarginX * 2) * sx, (p.safetyLineY - p.activeMarginTop) * sy);
+        c.setLineDash([]);
+
+        // Duong an toan do Safety Line
+        c.strokeStyle = '#ef4444';
+        c.lineWidth = 10;
+        c.beginPath();
+        c.moveTo(0, p.safetyLineY * sy);
+        c.lineTo(tc.width, p.safetyLineY * sy);
+        c.stroke();
+
+        // Hanh lang va vach son quy dao so 8 hoac so do tuy chinh
+        if (track.isDefaultFigure8) {
+          const lx = (p.centerX - p.radius) * sx;
+          const rx = (p.centerX + p.radius) * sx;
+          const cy8 = p.centerY * sy;
+          const rPx = p.radius * sx;
+
+          // Dai son vang 3m (+-1.5m)
+          c.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+          c.lineWidth = p.corridorHalf * 2 * sx;
+          c.beginPath(); c.arc(lx, cy8, rPx, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.arc(rx, cy8, rPx, 0, Math.PI * 2); c.stroke();
+
+          // Vien trang 2 mep hanh lang
+          c.strokeStyle = 'rgba(248, 250, 252, 0.65)';
+          c.lineWidth = 4;
+          [p.radius + p.corridorHalf, p.radius - p.corridorHalf].forEach((rad) => {
+            c.beginPath(); c.arc(lx, cy8, rad * sx, 0, Math.PI * 2); c.stroke();
+            c.beginPath(); c.arc(rx, cy8, rad * sx, 0, Math.PI * 2); c.stroke();
+          });
+
+          // Vach vang giua tam duong bay
+          c.strokeStyle = '#fbbf24';
+          c.lineWidth = 7;
+          c.setLineDash([22, 14]);
+          c.beginPath(); c.arc(lx, cy8, rPx, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.arc(rx, cy8, rPx, 0, Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+
+          // 7 cham tim P1..P7
+          SLIDE_POINTS.forEach((pt) => {
+            c.fillStyle = '#c026d3';
+            c.beginPath(); c.arc(pt.wx * sx, pt.wy * sy, 13, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#f5d0fe';
+            c.font = 'bold 24px monospace';
+            c.textAlign = 'center';
+            c.fillText(pt.id, pt.wx * sx, pt.wy * sy - 20);
+          });
+
+          // 2 bai dap phu H1 (-5;18) & H2 (5;18)
+          AUX_PADS.forEach((ap) => {
+            const aw = ap.size * sx, ah = ap.size * sy;
+            const ax = ap.wx * sx, ay = ap.wy * sy;
+            c.fillStyle = 'rgba(250, 204, 21, 0.18)';
+            c.strokeStyle = '#eab308';
+            c.lineWidth = 6;
+            c.fillRect(ax - aw / 2, ay - ah / 2, aw, ah);
+            c.strokeRect(ax - aw / 2, ay - ah / 2, aw, ah);
+            c.fillStyle = '#fde047';
+            c.font = 'bold 42px monospace';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(ap.id, ax, ay);
+            c.textBaseline = 'alphabetic';
+          });
+        } else if (track.waypoints.length >= 2) {
+          c.strokeStyle = 'rgba(250, 204, 21, 0.25)';
+          c.lineWidth = p.corridorHalf * 2 * sx;
+          c.lineCap = 'round'; c.lineJoin = 'round';
+          c.beginPath();
+          track.waypoints.forEach((pt, i) => (i === 0 ? c.moveTo(pt.x * sx, pt.y * sy) : c.lineTo(pt.x * sx, pt.y * sy)));
+          c.stroke();
+
+          c.strokeStyle = '#fbbf24';
+          c.lineWidth = 7;
+          c.beginPath();
+          track.waypoints.forEach((pt, i) => (i === 0 ? c.moveTo(pt.x * sx, pt.y * sy) : c.lineTo(pt.x * sx, pt.y * sy)));
+          c.stroke();
+        }
+
+        // Bai dap chinh H hinh tron O 3m tai (0;0)
+        const hx = track.hpad.x * sx, hy = track.hpad.y * sy, hr = (p.hpadSize / 2) * sx;
+        c.fillStyle = '#1f252e';
+        c.strokeStyle = '#f59e0b';
+        c.lineWidth = 10;
+        c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.65)';
+        c.lineWidth = 4;
+        c.beginPath(); c.arc(hx, hy, hr * 0.8, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#fbbf24';
+        c.font = 'bold 76px monospace';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('H', hx, hy + 4);
+        c.textBaseline = 'alphabetic';
+
+        // O dung thi sinh (sau bai H)
+        const px0 = p.centerX * sx, py0 = toWY(-2.8) * sy;
+        c.fillStyle = 'rgba(59, 130, 246, 0.24)';
+        c.strokeStyle = '#60a5fa';
+        c.lineWidth = 5;
+        c.fillRect(px0 - 1.2 * sx, py0 - 0.9 * sy, 2.4 * sx, 1.8 * sy);
+        c.strokeRect(px0 - 1.2 * sx, py0 - 0.9 * sy, 2.4 * sx, 1.8 * sy);
+        c.fillStyle = '#bfdbfe';
+        c.font = 'bold 26px monospace';
+        c.fillText('PILOT', px0, py0 + 8);
+
+        const tex = new THREE.CanvasTexture(tc);
+        tex.anisotropy = 8;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function makeGrassTexture() {
+        const gc = document.createElement('canvas');
+        gc.width = 512; gc.height = 512;
+        const c = gc.getContext('2d');
+        c.fillStyle = '#3c5a32';
+        c.fillRect(0, 0, 512, 512);
+        for (let y = 0; y < 512; y += 64) {
+          c.fillStyle = (y / 64) % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.035)';
+          c.fillRect(0, y, 512, 64);
+        }
+        for (let i = 0; i < 6000; i++) {
+          const g = 75 + Math.floor(Math.random() * 45);
+          c.fillStyle = `rgb(${Math.floor(g * 0.62)},${g},${Math.floor(g * 0.5)})`;
+          c.fillRect(Math.random() * 512, Math.random() * 512, 2, 4);
+        }
+        const tex = new THREE.CanvasTexture(gc);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(22, 22);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function buildDrone3DMesh(p) {
+        const g = new THREE.Group();
+        const s = p.id === 'hera' ? 1.0 : 0.48;
+        const matCarbon = new THREE.MeshStandardMaterial({ color: 0x1e242d, roughness: 0.35, metalness: 0.65 });
+        const matAccent = new THREE.MeshStandardMaterial({ color: p.id === 'hera' ? 0x3b82f6 : 0x10b981, roughness: 0.3, metalness: 0.4 });
+        const matMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.8 });
+
+        // Than trung tam (RtR Hera dang hop carbon gon + nap xanh)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.68 * s, 0.22 * s, 0.44 * s), matCarbon);
+        body.castShadow = true;
+        g.add(body);
+        const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56 * s, 0.05 * s, 0.34 * s), matAccent);
+        topPlate.position.y = 0.13 * s;
+        g.add(topPlate);
+
+        // Cum camera gimbal duoi bung (+X la mui drone)
+        const gimbal = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 14, 14), matCarbon);
+        gimbal.position.set(0.28 * s, -0.14 * s, 0);
+        g.add(gimbal);
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * s, 0.06 * s, 0.06 * s, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.9 }));
+        lens.rotation.z = Math.PI / 2;
+        lens.position.set(0.36 * s, -0.14 * s, 0);
+        g.add(lens);
+
+        // Cang dap doi
+        [-0.22 * s, 0.22 * s].forEach((zOff) => {
+          const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * s, 0.02 * s, 0.66 * s, 8), matMetal);
+          skid.rotation.z = Math.PI / 2;
+          skid.position.set(0, -0.34 * s, zOff);
+          skid.castShadow = true;
+          g.add(skid);
+          [-0.18 * s, 0.18 * s].forEach((xOff) => {
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.016 * s, 0.016 * s, 0.26 * s, 6), matMetal);
+            strut.position.set(xOff, -0.21 * s, zOff * 0.85);
+            g.add(strut);
+          });
+        });
+
+        // 4 tay don, 4 motor, 4 canh quat quay & 4 den LED dinh huong
+        gl3d.rotors = [];
+        const armOffsets = [
+          { x: 0.48 * s, z: -0.48 * s, led: 0x38bdf8 },
+          { x: 0.48 * s, z: 0.48 * s, led: 0x38bdf8 },
+          { x: -0.48 * s, z: -0.48 * s, led: 0xef4444 },
+          { x: -0.48 * s, z: 0.48 * s, led: 0xef4444 }
+        ];
+        armOffsets.forEach((ao) => {
+          const armLen = Math.hypot(ao.x, ao.z);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.045 * s, 0.055 * s), matCarbon);
+          arm.position.set(ao.x * 0.5, 0.03 * s, ao.z * 0.5);
+          arm.rotation.y = -Math.atan2(ao.z, ao.x);
+          arm.castShadow = true;
+          g.add(arm);
+
+          const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.065 * s, 0.07 * s, 0.09 * s, 12), matMetal);
+          motor.position.set(ao.x, 0.08 * s, ao.z);
+          g.add(motor);
+
+          const led = new THREE.Mesh(new THREE.SphereGeometry(0.032 * s, 8, 8), new THREE.MeshBasicMaterial({ color: ao.led }));
+          led.position.set(ao.x, 0.01 * s, ao.z);
+          g.add(led);
+
+          const rotorGroup = new THREE.Group();
+          rotorGroup.position.set(ao.x, 0.14 * s, ao.z);
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.56 * s, 0.01 * s, 0.055 * s), matCarbon);
+          rotorGroup.add(blade);
+          const blurDisc = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.29 * s, 0.29 * s, 0.004 * s, 18),
+            new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.22 })
+          );
+          rotorGroup.add(blurDisc);
+          g.add(rotorGroup);
+          gl3d.rotors.push(rotorGroup);
+        });
+        return g;
+      }
+
+      function rebuildWebGLDynamicObjects(p) {
+        if (!gl3d.ready) return;
+        if (gl3d.dynamicGroup) {
+          gl3d.scene.remove(gl3d.dynamicGroup);
+        }
+        const dg = new THREE.Group();
+        gl3d.dynamicGroup = dg;
+        gl3d.coneMeshes = [];
+
+        // Cap nhat texture san 2K
+        if (gl3d.apronMesh) {
+          if (gl3d.apronMesh.material.map) gl3d.apronMesh.material.map.dispose();
+          gl3d.apronMesh.material.map = makeFieldTexture2K(p);
+          gl3d.apronMesh.material.needsUpdate = true;
+        }
+
+        // 2 coc tam cao 2.2m co co do
+        const matOrange = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 });
+        const matWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+        const matRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5, side: THREE.DoubleSide });
+        track.pylons.forEach((pyl) => {
+          [0, 1, 2, 3].forEach((k) => {
+            const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 12), k % 2 === 0 ? matOrange : matWhite);
+            seg.position.set(pyl.x, 0.275 + k * 0.55, pyl.y);
+            seg.castShadow = true;
+            dg.add(seg);
+          });
+          const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.36), matRed);
+          flag.position.set(pyl.x + 0.34, 2.02, pyl.y);
+          dg.add(flag);
+        });
+
+        // 17 coc chop non giao thong 3D tai cac moc quy dao
+        const baseGeo = new THREE.BoxGeometry(0.42, 0.06, 0.42);
+        const coneGeo = new THREE.ConeGeometry(0.18, 0.68, 16);
+        const bandGeo = new THREE.CylinderGeometry(0.085, 0.12, 0.14, 16);
+        const matBase = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.8 });
+
+        sim.checkpoints.forEach((cp) => {
+          const cg = new THREE.Group();
+          cg.position.set(cp.x, 0, cp.y);
+          const b = new THREE.Mesh(baseGeo, matBase);
+          b.position.y = 0.03; b.castShadow = true; cg.add(b);
+          const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+          const cMesh = new THREE.Mesh(coneGeo, coneMat);
+          cMesh.position.y = 0.38; cMesh.castShadow = true; cg.add(cMesh);
+          const band = new THREE.Mesh(bandGeo, matWhite);
+          band.position.y = 0.42; cg.add(band);
+          dg.add(cg);
+          gl3d.coneMeshes.push({ group: cg, mat: coneMat });
+        });
+
+        // Vong sang vang tren mat dat bao moc tiep theo
+        const ringGeo = new THREE.RingGeometry(0.45, 0.65, 28);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+        gl3d.coneNextRing = new THREE.Mesh(ringGeo, ringMat);
+        gl3d.coneNextRing.rotation.x = -Math.PI / 2;
+        gl3d.coneNextRing.position.y = 0.04;
+        dg.add(gl3d.coneNextRing);
+
+        gl3d.scene.add(dg);
+        gl3d.trackSig = `${track.name}_${track.waypoints.length}_${track.pylons.length}_${track.isDefaultFigure8}`;
+      }
+
+      function initWebGL3D(p) {
+        if (!window.THREE || gl3d.ready) return;
+        try {
+          const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, powerPreference: 'high-performance' });
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.08;
+
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x88b4dc);
+          scene.fog = new THREE.FogExp2(0x9bc0e0, 0.0085);
+
+          const camera = new THREE.PerspectiveCamera(58, 16 / 10, 0.2, 320);
+
+          // Anh sang mat troi + bong do that
+          const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b5233, 0.95);
+          scene.add(hemi);
+
+          const sun = new THREE.DirectionalLight(0xfffbeb, 1.55);
+          sun.position.set(36, 48, 28);
+          sun.castShadow = true;
+          sun.shadow.mapSize.set(2048, 2048);
+          sun.shadow.camera.left = -26;
+          sun.shadow.camera.right = 26;
+          sun.shadow.camera.top = 26;
+          sun.shadow.camera.bottom = -26;
+          sun.shadow.camera.near = 5;
+          sun.shadow.camera.far = 130;
+          sun.target.position.set(p.fieldW / 2, 0, p.fieldH / 2);
+          scene.add(sun);
+          scene.add(sun.target);
+
+          // Mat co xanh rong bao quanh bai tap
+          const grass = new THREE.Mesh(
+            new THREE.PlaneGeometry(240, 240),
+            new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.95 })
+          );
+          grass.rotation.x = -Math.PI / 2;
+          grass.position.set(p.fieldW / 2, -0.02, p.fieldH / 2);
+          grass.receiveShadow = true;
+          scene.add(grass);
+
+          // Mat san bai tap nhua duong 34x26m co texture 2K
+          const apron = new THREE.Mesh(
+            new THREE.PlaneGeometry(p.fieldW, p.fieldH),
+            new THREE.MeshStandardMaterial({ map: makeFieldTexture2K(p), roughness: 0.85, metalness: 0.05 })
+          );
+          apron.rotation.x = -Math.PI / 2;
+          apron.position.set(p.fieldW / 2, 0.01, p.fieldH / 2);
+          apron.receiveShadow = true;
+          scene.add(apron);
+          gl3d.apronMesh = apron;
+
+          // Hang rao coc & day cang an toan phia bien tren
+          const postMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.5, roughness: 0.4 });
+          const ropeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 });
+          for (let x = p.activeMarginX; x <= p.fieldW - p.activeMarginX; x += 5) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.15, 8), postMat);
+            post.position.set(x, 0.575, p.activeMarginTop);
+            post.castShadow = true;
+            scene.add(post);
+          }
+          const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, p.fieldW - p.activeMarginX * 2, 8), ropeMat);
+          rope.rotation.z = Math.PI / 2;
+          rope.position.set(p.fieldW / 2, 1.0, p.activeMarginTop);
+          scene.add(rope);
+
+          // Cot thuoc do do cao 5m (doan 3-5m son xanh la)
+          const poleX = p.fieldW - p.activeMarginX - 0.5, poleZ = p.activeMarginTop + 0.5;
+          const pLow = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 3.0, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+          pLow.position.set(poleX, 1.5, poleZ); scene.add(pLow);
+          const pMid = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.0, 10), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+          pMid.position.set(poleX, 4.0, poleZ); scene.add(pMid);
+          const pTop = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.8, 10), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+          pTop.position.set(poleX, 5.4, poleZ); scene.add(pTop);
+
+          // Buc SHV, GSV cao 2.0m ben trai thi sinh
+          const shvX = toWX(-8), shvZ = toWY(-3.2);
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 2.0), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }));
+          deck.position.set(shvX, 2.0, shvZ); deck.castShadow = true; deck.receiveShadow = true; scene.add(deck);
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.12, 2.3), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }));
+          roof.position.set(shvX, 4.2, shvZ); roof.castShadow = true; scene.add(roof);
+          [[-2.1, -0.85], [2.1, -0.85], [-2.1, 0.85], [2.1, 0.85]].forEach(([ox, oz]) => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 8), postMat);
+            leg.position.set(shvX + ox, 2.1, shvZ + oz); leg.castShadow = true; scene.add(leg);
+          });
+
+          // 3 Camera giam sat CAM1, CAM2, CAM3 tren chan may tripod
+          [[toWX(-14), toWY(-1.6)], [toWX(14), toWY(-1.6)], [toWX(-15.8), toWY(20.4)]].forEach(([cx0, cz0]) => {
+            const tripod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.25, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+            tripod.position.set(cx0, 0.7, cz0); scene.add(tripod);
+            const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+            camBox.position.set(cx0, 1.48, cz0); scene.add(camBox);
+          });
+
+          // Cot do gio Windsock 3D goc tren phai
+          const wx = toWX(16), wz = toWY(19.5);
+          const wPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 3.6, 8), postMat);
+          wPole.position.set(wx, 1.8, wz); scene.add(wPole);
+          const sock = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.35, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xf97316, side: THREE.DoubleSide }));
+          sock.rotation.z = -Math.PI / 2;
+          sock.position.set(wx + 0.7, 3.45, wz);
+          scene.add(sock);
+          gl3d.windSockMesh = sock;
+
+          // Hang cay & nha xuong SHTP o phia xa tao chieu sau ngoai troi
+          const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+          const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.85 });
+          for (let i = -30; i <= 70; i += 11) {
+            const tx = i, tz = -16 - (Math.abs(i * 7) % 14);
+            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.6, 6), trunkMat);
+            tr.position.set(tx, 1.3, tz); scene.add(tr);
+            const lf = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.8, 7), leafMat);
+            lf.position.set(tx, 4.2, tz); scene.add(lf);
+          }
+          const bldgMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
+          [[-12, -32, 18, 8, 10], [24, -36, 22, 11, 12], [54, -28, 16, 7, 9]].forEach(([bx, bz, bw, bh, bd]) => {
+            const bm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bldgMat);
+            bm.position.set(bx, bh / 2, bz); scene.add(bm);
+          });
+
+          // Vong tam chieu mat dat (Nadir Ring) & tia chieu thang dung duoi bung drone
+          const nRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.32, 0.44, 24),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+          );
+          nRing.rotation.x = -Math.PI / 2;
+          nRing.position.y = 0.035;
+          scene.add(nRing);
+          gl3d.nadirRing = nRing;
+
+          const nBeam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.015, 0.015, 1, 6),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38 })
+          );
+          scene.add(nBeam);
+          gl3d.nadirBeam = nBeam;
+
+          // Mo hinh Drone 3D
+          gl3d.droneGroup = buildDrone3DMesh(p);
+          scene.add(gl3d.droneGroup);
+
+          gl3d.renderer = renderer;
+          gl3d.scene = scene;
+          gl3d.camera = camera;
+          gl3d.profileSig = p.id;
+          gl3d.ready = true;
+          rebuildWebGLDynamicObjects(p);
+        } catch (err) {
+          gl3d.ready = false;
+        }
+      }
+
+      function renderWebGL3D(drone, p, camMode, timeSec, w, h, camX, camY, camZ, viewYaw, pitchTilt, rollTilt) {
+        if (!gl3d.ready) initWebGL3D(p);
+        if (!gl3d.ready) return false;
+
+        if (gl3d.profileSig !== p.id) {
+          gl3d.scene.remove(gl3d.droneGroup);
+          gl3d.droneGroup = buildDrone3DMesh(p);
+          gl3d.scene.add(gl3d.droneGroup);
+          gl3d.profileSig = p.id;
+        }
+        const curSig = `${track.name}_${track.waypoints.length}_${track.pylons.length}_${track.isDefaultFigure8}`;
+        if (gl3d.trackSig !== curSig || gl3d.coneMeshes.length !== sim.checkpoints.length) {
+          rebuildWebGLDynamicObjects(p);
+        }
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        gl3d.renderer.setPixelRatio(dpr);
+        gl3d.renderer.setSize(w, h, false);
+        gl3d.camera.aspect = w / h;
+        gl3d.camera.updateProjectionMatrix();
+
+        // Cap nhat Drone 3D (X=wx, Y=wz, Z=wy)
+        const dg = gl3d.droneGroup;
+        dg.visible = camMode !== 'fpv';
+        dg.position.set(drone.x, Math.max(0.18, drone.z + 0.18), drone.y);
+        dg.rotation.order = 'YXZ';
+        dg.rotation.y = -drone.yaw;
+        dg.rotation.z = drone.pitchAngle;
+        dg.rotation.x = drone.rollAngle;
+
+        if (drone.armed) {
+          gl3d.rotors.forEach((r, i) => { r.rotation.y += (i % 2 === 0 ? 1 : -1) * 0.65; });
+        }
+
+        // Cap nhat Nadir Ring & tia chieu xuong mat san
+        const showNadir = drone.z > 0.25;
+        gl3d.nadirRing.visible = showNadir;
+        gl3d.nadirBeam.visible = showNadir;
+        if (showNadir) {
+          gl3d.nadirRing.position.set(drone.x, 0.04, drone.y);
+          gl3d.nadirBeam.scale.set(1, drone.z, 1);
+          gl3d.nadirBeam.position.set(drone.x, drone.z / 2, drone.y);
+        }
+
+        // Cap nhat mau sac 17 coc chop non & vong sang moc tiep theo
+        gl3d.coneMeshes.forEach((cm, idx) => {
+          const cp = sim.checkpoints[idx];
+          if (!cp) return;
+          if (cp.hit) cm.mat.color.setHex(0x10b981);
+          else if (idx === sim.nextCp) cm.mat.color.setHex(0xfacc15);
+          else cm.mat.color.setHex(0xf97316);
+        });
+        if (gl3d.coneNextRing) {
+          const nextCp = sim.checkpoints[sim.nextCp];
+          gl3d.coneNextRing.visible = Boolean(nextCp);
+          if (nextCp) {
+            gl3d.coneNextRing.position.set(nextCp.x, 0.04, nextCp.y);
+            const sPulse = 1 + 0.14 * Math.sin(timeSec * 6);
+            gl3d.coneNextRing.scale.set(sPulse, sPulse, 1);
+          }
+        }
+
+        // Hieu ung gio tren Windsock
+        if (gl3d.windSockMesh) {
+          const windSpd = parseFloat(document.getElementById('windSelect').value) || 0;
+          gl3d.windSockMesh.rotation.y = Math.sin(timeSec * 6) * (windSpd > 0 ? 0.18 : 0.02);
+        }
+
+        // Dat Camera WebGL & huong nhin
+        gl3d.camera.position.set(camX, camZ, camY);
+        const lookDist = 12;
+        const lx = camX + Math.cos(viewYaw) * Math.cos(pitchTilt) * lookDist;
+        const ly = camZ + Math.sin(pitchTilt) * lookDist;
+        const lz = camY + Math.sin(viewYaw) * Math.cos(pitchTilt) * lookDist;
+        gl3d.camera.up.set(0, 1, 0);
+        gl3d.camera.lookAt(lx, ly, lz);
+        if (Math.abs(rollTilt) > 0.002) {
+          gl3d.camera.rotateZ(-rollTilt);
+        }
+
+        gl3d.renderer.render(gl3d.scene, gl3d.camera);
+        return true;
+      }
+
       function draw3DView(drone, p, camMode, timeSec) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const rect = fpvCanvas.getBoundingClientRect();
@@ -2201,6 +2713,17 @@
           pitchTilt = clamp((isChase ? -0.36 : (drone.pitchAngle * 0.35 - 0.28)) + camCtrl.pitchOffset, -1.45, 0.55);
           rollTilt = isChase ? drone.rollAngle * 0.15 : drone.rollAngle * 0.45;
         }
+
+        lastViewYaw = viewYaw;
+
+        // Uu tien ve bang Three.js WebGL 3D sac net; neu offline khong co mang thi tu fallback xuong Canvas 2D
+        if (window.THREE && renderWebGL3D(drone, p, camMode, timeSec, w, h, camX, camY, camZ, viewYaw, pitchTilt, rollTilt)) {
+          webglCanvas.style.display = 'block';
+          ctx.clearRect(0, 0, w, h);
+          drawAviationHUD(ctx, w, h, drone, p, isChase || isVLOS, viewYaw);
+          return;
+        }
+        webglCanvas.style.display = 'none';
 
         const cosY = Math.cos(viewYaw), sinY = Math.sin(viewYaw);
         lastViewYaw = viewYaw;
@@ -3265,9 +3788,14 @@
             ax = rollIn * p.maxAccelXY;
             ay = -pitchIn * p.maxAccelXY;
           } else {
-            const refYaw = frame === 'camera'
-              ? (simViewMode === '2d' ? -Math.PI / 2 : lastViewYaw)
-              : d.yaw;
+            const active3DNow = (simViewMode === 'fpv' || simViewMode === 'chase' || simViewMode === 'vlos') ? simViewMode : split3DType;
+            let refYaw = d.yaw;
+            if (frame === 'drone_cam') {
+              // Luon di chuyen theo dung huong mui/camera cua con drone (xoay A/D hoac xoay cam FPV/Chase deu an theo)
+              refYaw = d.yaw + ((active3DNow === 'fpv' || active3DNow === 'chase') ? camCtrl.yawOffset : 0);
+            } else if (frame === 'camera') {
+              refYaw = simViewMode === '2d' ? -Math.PI / 2 : lastViewYaw;
+            }
             const fwd = pitchIn * p.maxAccelXY;
             const right = rollIn * p.maxAccelXY;
             ax = Math.cos(refYaw) * fwd - Math.sin(refYaw) * right;
@@ -3423,8 +3951,8 @@
       function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
       // Chuyen che do goc nhin 2D / Split / VLOS / Chase / FPV
-      let simViewMode = window.innerWidth <= 680 ? 'vlos' : 'split';
-      let split3DType = 'vlos';
+      let simViewMode = window.innerWidth <= 680 ? 'chase' : 'split';
+      let split3DType = 'chase';
 
       function sync3DViewUI() {
         const grid = document.getElementById('simViewportGrid');
