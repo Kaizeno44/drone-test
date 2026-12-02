@@ -2591,6 +2591,42 @@
       ctx.stroke();
     }
 
+    // 4. Dong huong dan nhiem vu hien tai (Mission Prompt) de nguoi choi biet ngay can lam gi
+    let missionMsg = '';
+    let missionCol = '#e2e8f0';
+    if (sim.phase === 'PREFLIGHT') {
+      missionMsg = 'Bấm ARM hoặc Bay mẫu (Auto) để bắt đầu';
+    } else if (sim.phase === 'TAKEOFF') {
+      missionMsg = `CẤT CÁNH: Nâng độ cao lên ${p.altMin.toFixed(1)}m - ${p.altMax.toFixed(1)}m (Giữ W / Cần trái lên) để vào Mốc 1`;
+      missionCol = '#fde047';
+    } else if (sim.phase === 'FIGURE8') {
+      if (drone.z < p.altMin) {
+        missionMsg = `ĐỘ CAO THẤP (${drone.z.toFixed(1)}m) -> Nâng lên ${p.altMin.toFixed(1)}m - ${p.altMax.toFixed(1)}m`;
+        missionCol = '#facc15';
+      } else if (drone.z > p.altMax) {
+        missionMsg = `ĐỘ CAO QUÁ CAO (${drone.z.toFixed(1)}m) -> Hạ xuống ${p.altMin.toFixed(1)}m - ${p.altMax.toFixed(1)}m`;
+        missionCol = '#facc15';
+      } else {
+        missionMsg = `QUỸ ĐẠO SỐ 8: Bay qua Mốc ${sim.nextCp + 1}/${sim.checkpoints.length} (Giữ độ cao ${p.altMin}-${p.altMax}m)`;
+        missionCol = '#7ee787';
+      }
+    } else if (sim.phase === 'LANDING') {
+      missionMsg = 'HOÀN THÀNH VÒNG: Đưa drone về bãi H (0;0) và hạ độ cao (Giữ S)';
+      missionCol = '#7ee787';
+    }
+
+    if (missionMsg) {
+      ctx.font = '600 10.5px monospace';
+      const tw = Math.min(w - 24, ctx.measureText(missionMsg).width + 20);
+      ctx.fillStyle = 'rgba(13, 16, 20, 0.78)';
+      ctx.fillRect(cx - tw / 2, h - 66, tw, 20);
+      ctx.strokeStyle = 'rgba(220, 227, 236, 0.25)';
+      ctx.strokeRect(cx - tw / 2, h - 66, tw, 20);
+      ctx.fillStyle = missionCol;
+      ctx.textAlign = 'center';
+      ctx.fillText(missionMsg, cx, h - 52);
+    }
+
     // 3. Thanh thong so goc duoi trai (Trang thai thuc te: Pin, RTK, Che do bay)
     const fcMode = document.getElementById('flightModeSelect').value === 'angle' ? 'ANGLE' : 'GPS-HOLD';
     const batPct = Math.max(20, Math.round(98 - sim.elapsed * 0.08));
@@ -3130,11 +3166,18 @@
 
     const distPad = Math.hypot(d.x - track.hpad.x, d.y - track.hpad.y);
 
-    if (sim.phase === 'TAKEOFF' && d.z >= p.altMin) {
-      sim.phase = 'FIGURE8';
-      addEvent(`Cất cánh đạt độ cao chuẩn -> Vào bài ${track.name}`, 'success');
-      showToast(`Bắt đầu bay qua ${sim.checkpoints.length} cổng quỹ đạo`, 'info');
-      updatePhaseStepper();
+    if (sim.phase === 'TAKEOFF') {
+      if (d.z >= p.altMin) {
+        sim.phase = 'FIGURE8';
+        addEvent(`Cất cánh đạt độ cao chuẩn -> Vào bài ${track.name}`, 'success');
+        showToast(`Đã đạt ${p.altMin}m! Bắt đầu tính ${sim.checkpoints.length} mốc`, 'success');
+        updatePhaseStepper();
+      } else if (sim.checkpoints[0] && Math.hypot(d.x - sim.checkpoints[0].x, d.y - sim.checkpoints[0].y) < 2.2) {
+        if (sim.elapsed - sim.lastErrTime.alt > 2.2) {
+          sim.lastErrTime.alt = sim.elapsed;
+          showToast(`Độ cao ${d.z.toFixed(1)}m < ${p.altMin}m: Giữ W (cần trái lên) để ăn Mốc 1!`, 'warn');
+        }
+      }
     }
 
     if (d.x < p.activeMarginX || d.x > p.fieldW - p.activeMarginX || d.y < p.activeMarginTop) {
@@ -3163,8 +3206,10 @@
         if (sim.nextCp >= sim.checkpoints.length) {
           sim.phase = 'LANDING';
           addEvent('Hoàn thành chuỗi cổng -> Về H-Pad hạ cánh', 'success');
-          showToast('Đã đủ cổng quỹ đạo, đưa drone về H-Pad hạ cánh', 'success');
+          showToast('Đã đủ 17 mốc! Đưa drone về bãi H hạ cánh', 'success');
           updatePhaseStepper();
+        } else {
+          showToast(`Đã qua Mốc ${sim.nextCp}/${sim.checkpoints.length}`, 'success');
         }
       }
 
