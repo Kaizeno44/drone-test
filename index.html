@@ -1156,8 +1156,9 @@
                 <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Hệ quy chiếu điều
                   khiển</label>
                 <select id="controlFrameSelect" class="ctrl-select" style="width:100%; margin-bottom:8px;">
-                  <option value="field" selected>Theo hướng đứng thí sinh (Dễ lái / VLOS)</option>
+                  <option value="camera" selected>Theo góc nhìn Camera (Tự động theo hướng cam)</option>
                   <option value="nose">Theo mũi Drone (Chuẩn FPV)</option>
+                  <option value="field">Cố định theo mặt sân 2D</option>
                 </select>
               </div>
               <div>
@@ -2111,6 +2112,7 @@
       // =========================================================================
       const fpvCanvas = document.getElementById('fpvCanvas');
       const camCtrl = { yawOffset: 0, pitchOffset: 0, dragging: false, lastX: 0, lastY: 0 };
+      let lastViewYaw = -Math.PI / 2;
 
       fpvCanvas.addEventListener('pointerdown', (e) => {
         camCtrl.dragging = true;
@@ -2201,6 +2203,7 @@
         }
 
         const cosY = Math.cos(viewYaw), sinY = Math.sin(viewYaw);
+        lastViewYaw = viewYaw;
         const cosP = Math.cos(pitchTilt), sinP = Math.sin(pitchTilt);
         const cosR = Math.cos(rollTilt), sinR = Math.sin(rollTilt);
 
@@ -3262,10 +3265,13 @@
             ax = rollIn * p.maxAccelXY;
             ay = -pitchIn * p.maxAccelXY;
           } else {
+            const refYaw = frame === 'camera'
+              ? (simViewMode === '2d' ? -Math.PI / 2 : lastViewYaw)
+              : d.yaw;
             const fwd = pitchIn * p.maxAccelXY;
             const right = rollIn * p.maxAccelXY;
-            ax = Math.cos(d.yaw) * fwd - Math.sin(d.yaw) * right;
-            ay = Math.sin(d.yaw) * fwd + Math.cos(d.yaw) * right;
+            ax = Math.cos(refYaw) * fwd - Math.sin(refYaw) * right;
+            ay = Math.sin(refYaw) * fwd + Math.cos(refYaw) * right;
           }
           const windSpd = parseFloat(document.getElementById('windSelect').value) || 0;
           if (windSpd > 0) {
