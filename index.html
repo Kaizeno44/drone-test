@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 
 <head>
@@ -1262,9 +1262,18 @@
                   <select id="windSelect" class="ctrl-select" style="width:100%;">
                     <option value="0">0 m/s (Lặng gió)</option>
                     <option value="3.5" selected>3.5 m/s (Gió nhẹ)</option>
-                    <option value="8.0">8.0 m/s (Gió giật)</option>
+                    <option value="8.0">8.0 m/s (Gió mạnh)</option>
                   </select>
                 </div>
+              </div>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Thời tiết (3D &amp; Vật lý)</label>
+                <select id="weatherSelect" class="ctrl-select" style="width:100%;">
+                  <option value="sunny" selected>Nắng đẹp (Chuẩn sát hạch)</option>
+                  <option value="rain">Mưa rào (Hạt mưa 3D + Giảm lực nâng)</option>
+                  <option value="fog">Sương mù dày (Giảm tầm nhìn VLOS)</option>
+                  <option value="storm">Giông &amp; Gió giật (Nhiễu động mạnh)</option>
+                </select>
               </div>
               <div>
                 <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Hệ quy chiếu điều
@@ -2619,6 +2628,7 @@
           // Anh sang mat troi + bong do that
           const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b5233, 0.95);
           scene.add(hemi);
+          gl3d.hemiLight = hemi;
 
           const sun = new THREE.DirectionalLight(0xfffbeb, 1.55);
           sun.position.set(36, 48, 28);
@@ -2633,6 +2643,23 @@
           sun.target.position.set(p.fieldW / 2, 0, p.fieldH / 2);
           scene.add(sun);
           scene.add(sun.target);
+          gl3d.sunLight = sun;
+
+          // He thong 900 hat mua 3D roi trong khong gian bai tap
+          const rainCount = 900;
+          const rainPos = new Float32Array(rainCount * 3);
+          for (let i = 0; i < rainCount; i++) {
+            rainPos[i * 3] = Math.random() * 44 - 5;
+            rainPos[i * 3 + 1] = Math.random() * 18;
+            rainPos[i * 3 + 2] = Math.random() * 36 - 5;
+          }
+          const rainGeo = new THREE.BufferGeometry();
+          rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+          const rainMat = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.14, transparent: true, opacity: 0.72 });
+          const rainPoints = new THREE.Points(rainGeo, rainMat);
+          rainPoints.visible = false;
+          scene.add(rainPoints);
+          gl3d.rainPoints = rainPoints;
 
           // Mat co xanh rong bao quanh bai tap
           const grass = new THREE.Mesh(
@@ -2817,10 +2844,58 @@
           }
         }
 
+        // Hieu ung thoi tiet 3D (Nang / Mua rao / Suong mu / Giong giat)
+        const weather = document.getElementById('weatherSelect') ? document.getElementById('weatherSelect').value : 'sunny';
+        const windSpd = parseFloat(document.getElementById('windSelect').value) || 0;
+        if (weather === 'sunny') {
+          gl3d.scene.background.setHex(0x88b4dc);
+          gl3d.scene.fog.color.setHex(0x9bc0e0);
+          gl3d.scene.fog.density = 0.0085;
+          if (gl3d.sunLight) gl3d.sunLight.intensity = 1.55;
+          if (gl3d.hemiLight) gl3d.hemiLight.intensity = 0.95;
+          if (gl3d.rainPoints) gl3d.rainPoints.visible = false;
+        } else if (weather === 'rain') {
+          gl3d.scene.background.setHex(0x4b5c6e);
+          gl3d.scene.fog.color.setHex(0x526476);
+          gl3d.scene.fog.density = 0.024;
+          if (gl3d.sunLight) gl3d.sunLight.intensity = 0.55;
+          if (gl3d.hemiLight) gl3d.hemiLight.intensity = 0.72;
+          if (gl3d.rainPoints) gl3d.rainPoints.visible = true;
+        } else if (weather === 'fog') {
+          gl3d.scene.background.setHex(0xb8c6d1);
+          gl3d.scene.fog.color.setHex(0xb8c6d1);
+          gl3d.scene.fog.density = 0.066;
+          if (gl3d.sunLight) gl3d.sunLight.intensity = 0.75;
+          if (gl3d.hemiLight) gl3d.hemiLight.intensity = 0.9;
+          if (gl3d.rainPoints) gl3d.rainPoints.visible = false;
+        } else if (weather === 'storm') {
+          const flash = Math.sin(timeSec * 19) > 0.985 ? 1.8 : 0;
+          gl3d.scene.background.setHex(flash ? 0x64748b : 0x2c3849);
+          gl3d.scene.fog.color.setHex(0x334155);
+          gl3d.scene.fog.density = 0.032;
+          if (gl3d.sunLight) gl3d.sunLight.intensity = 0.45 + flash;
+          if (gl3d.hemiLight) gl3d.hemiLight.intensity = 0.6 + flash * 0.4;
+          if (gl3d.rainPoints) gl3d.rainPoints.visible = true;
+        }
+
+        if (gl3d.rainPoints && gl3d.rainPoints.visible) {
+          const posAttr = gl3d.rainPoints.geometry.attributes.position;
+          const arr = posAttr.array;
+          const fallSpd = weather === 'storm' ? 0.55 : 0.38;
+          const driftX = (windSpd + (weather === 'storm' ? 6 : 1)) * 0.02;
+          for (let i = 0; i < arr.length; i += 3) {
+            arr[i] += driftX;
+            arr[i + 1] -= fallSpd;
+            if (arr[i + 1] < 0) { arr[i + 1] = 17 + Math.random() * 2; arr[i] = Math.random() * 44 - 5; }
+            if (arr[i] > 40) arr[i] -= 44;
+          }
+          posAttr.needsUpdate = true;
+        }
+
         // Hieu ung gio tren Windsock
         if (gl3d.windSockMesh) {
-          const windSpd = parseFloat(document.getElementById('windSelect').value) || 0;
-          gl3d.windSockMesh.rotation.y = Math.sin(timeSec * 6) * (windSpd > 0 ? 0.18 : 0.02);
+          const wAmp = weather === 'storm' ? 0.42 : windSpd > 0 ? 0.18 : 0.02;
+          gl3d.windSockMesh.rotation.y = Math.sin(timeSec * (weather === 'storm' ? 12 : 6)) * wAmp;
         }
 
         // Dat Camera WebGL & huong nhin
@@ -3976,10 +4051,13 @@
             ay = Math.sin(refYaw) * fwd + Math.cos(refYaw) * right;
           }
           const windSpd = parseFloat(document.getElementById('windSelect').value) || 0;
-          if (windSpd > 0) {
-            const gust = 1 + 0.25 * Math.sin(sim.elapsed * 2.3);
-            ax += windSpd * gust * p.windFactor;
-            ay += windSpd * 0.12 * Math.cos(sim.elapsed * 1.7) * p.windFactor;
+          const weather = document.getElementById('weatherSelect') ? document.getElementById('weatherSelect').value : 'sunny';
+          const stormBoost = weather === 'storm' ? 6.5 : weather === 'rain' ? 1.5 : 0;
+          const totalWind = windSpd + stormBoost;
+          if (totalWind > 0) {
+            const gust = 1 + (weather === 'storm' ? 0.55 : 0.25) * Math.sin(sim.elapsed * 2.7);
+            ax += totalWind * gust * p.windFactor;
+            ay += totalWind * (weather === 'storm' ? 0.45 : 0.12) * Math.cos(sim.elapsed * 1.9) * p.windFactor;
           }
         }
 
@@ -4000,9 +4078,11 @@
           d.vy = (d.vy / spd) * p.maxSpeedXY;
         }
 
-        // Hieu ung dem mat dat (Ground Effect khi z < 1.0m)
+        // Hieu ung dem mat dat (Ground Effect khi z < 1.0m) + tac dong mua/giong len luc nang
+        const weatherZ = document.getElementById('weatherSelect') ? document.getElementById('weatherSelect').value : 'sunny';
+        const weatherLift = weatherZ === 'rain' ? -0.18 : weatherZ === 'storm' ? Math.sin(sim.elapsed * 3.4) * 0.45 - 0.15 : 0;
         const groundEffect = d.z < 1.0 && throttle > -0.2 ? (1.0 - d.z) * 0.35 : 0;
-        const az = throttle * p.maxAccelZ + groundEffect - d.vz * p.dragZ;
+        const az = throttle * p.maxAccelZ + groundEffect + weatherLift - d.vz * p.dragZ;
         d.vz += az * dt;
 
         d.x += d.vx * dt;
