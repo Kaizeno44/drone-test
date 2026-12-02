@@ -1,39 +1,31 @@
-# Mô phỏng Sát hạch Bay Hình Số 8 (2D / FPV)
+# Mô phỏng Sát hạch Bay Hình Số 8 (2D / 3D / VLOS)
 
-Bài làm mô phỏng sân và bài thi sát hạch điều khiển UAV trên mặt phẳng 2D kết hợp góc nhìn thứ nhất (FPV Camera + OSD), chạy trực tiếp trên trình duyệt máy tính và điện thoại.
+Bài làm mô phỏng sân và bài thi sát hạch điều khiển UAV hình số 8 bám sát đúng kích thước bản vẽ sa hình chuẩn **30m × 20m**, chạy trực tiếp trên trình duyệt máy tính và điện thoại.
 
 ## 1. Cách chạy
 
 - Mở trực tiếp file `index.html` bằng Chrome, Edge hoặc Safari (chạy độc lập offline, không cần cài thư viện ngoài hay server).
-- Nếu test trên điện thoại, có thể kéo thả thư mục lên Netlify Drop hoặc GitHub Pages để mở qua đường link HTTPS.
+- Link chạy trực tuyến (GitHub Pages): `https://kaizeno44.github.io/drone-test/`
 
-## 2. Cơ sở pháp lý tham chiếu
+## 2. Thông số sa hình & Cơ sở pháp lý Việt Nam
 
-Các thông số phân hạng và quy tắc chấm điểm trong bài được xây dựng theo quy định quản lý UAV hiện hành tại Việt Nam:
+Các thông số hình học và quy tắc chấm điểm bám sát bản vẽ sa hình chuẩn và quy định quản lý UAV hiện hành (Luật Phòng không nhân dân 2024, Nghị định 288/2025/NĐ-CP, Quyết định 2426/QĐ-BQP):
 
-- **Luật Phòng không nhân dân 2024** (hiệu lực 01/07/2025).
-- **Nghị định 288/2025/NĐ-CP** (05/11/2025):
-  - **Hạng A (VLOS):** MTOW từ `0,25 kg` đến dưới `2 kg`, mức đạt `>= 70/100` điểm. Cấu hình mẫu: `STEM/VLOS Mini`, sân `24m x 16m`, bán kính số 8 `R = 3,5m`, bãi đáp `1,6m x 1,6m`.
-  - **Hạng B (BVLOS / hạng nặng):** MTOW từ `2 kg` trở lên, mức đạt `>= 80/100` điểm. Cấu hình mẫu tham chiếu **RtR Hera** (khối lượng rỗng `15,5 kg`, MTOW `30,5 kg`, kích thước bung `1,0m x 1,1m x 0,62m`), sân `40m x 25m`, bán kính số 8 `R = 5,5m`, bãi đáp `3m x 3m`.
-- **Quyết định 2426/QĐ-BQP** (13/05/2026): Quy trình sát hạch thực hành và yêu cầu lưu trữ nhật ký bay (Flight Log) / dữ liệu đo xa để đối chiếu.
+- **Khu thao tác tối thiểu:** `30m × 20m` (tọa độ `X: -15..+15m`, `Y: 0..20m`).
+- **Bãi cất/hạ cánh chính `H`:** Hình tròn **`Ø 3m`** tại gốc tọa độ **`(0; 0)`** ngay trên đường an toàn đỏ.
+- **Hai bãi đáp phụ `H1`, `H2`:** Hình vuông **`2m × 2m`** tại `(-5; 18)` và `(5; 18)`.
+- **Hai vòng hình số 8:** Đường kính mỗi vòng **`Ø 12m`** (`R = 6m`), bề rộng hành lang vàng **`3m`** (`±1,5m`), 7 điểm mốc chuẩn: `P1(-6;14)`, `P2(-12;8)`, `P3(-6;2)`, `P4(0;8)`, `P5(6;14)`, `P6(12;8)`, `P7(6;2)`.
+- **Trang bị sân sát hạch:** `Vị trí đứng thí sinh` (sau đường tâm), `Bục SHV, GSV cao >= 2,0m`, `CAM1`, `CAM2`, `CAM3`, `Đo gió`.
+- **Phân hạng thiết bị mẫu:**
+  - **Hạng B (`>= 2 kg`, đạt `>= 80/100đ`):** Tham chiếu **RtR Hera** (`15,5 / 30,5 kg`, sải cánh `1,1m`, độ cao thi `3–5m`).
+  - **Hạng A (`0,25 – <2 kg`, đạt `>= 70/100đ`):** Tham chiếu **STEM/VLOS Mini** (`1,2 kg`, độ cao thi `2,5–4,5m`).
 
 ## 3. Các chức năng chính
 
-1. **Bản vẽ 2D:** Mặt bằng sân sát hạch theo tỉ lệ mét gồm 10 hạng mục (hành lang quỹ đạo, cọc tiêu, bãi đáp H-Pad, vùng đệm Geofence, đường an toàn Safety Line, Pilot Box, khu Giám khảo/GCS, khu Pin & PCCC, cột đo gió, trạm RTK). Hỗ trợ bật/tắt lớp hiển thị và chạm để xem thông số.
-2. **Mô phỏng bay (2D / FPV):**
-   - **3 góc nhìn:** Chia đôi (`2D + FPV`), `Chỉ 2D`, và `Chỉ FPV (Góc nhìn 1)`. Camera FPV dựng bằng phép chiếu phối cảnh 3D trực tiếp từ mũi drone (nghiêng theo `pitch/roll` thật, hiển thị mặt sân, bãi H-Pad, cọc tiêu cao 2.2m, vòng cổng 3D ở độ cao chuẩn và lớp OSD la bàn/độ cao/tốc độ).
-   - **Chế độ bay & Vật lý:** Hỗ trợ `GPS Hold` (tự phanh) và `Angle / Stabilize` (giữ quán tính ngang thật + hiệu ứng đệm mặt đất Ground Effect khi bay thấp < 1m), nhiễu gió ngang (0 / 3.5 / 8 m/s).
-   - **Điều khiển:** Hỗ trợ **tay cầm điều khiển USB (Web Gamepad API - Mode 2)**, 2 cần ảo cảm ứng đa điểm trên điện thoại, bàn phím (`W/S`, `A/D`, phím mũi tên) trên PC và chế độ bay mẫu tự động.
-   - **Chấm điểm tự động thang 100:** Kiểm tra trình tự 4 bước (Checklist -> Cất cánh -> Qua chuỗi cổng -> Hạ cánh tại H-Pad); trừ điểm khi lệch độ cao/hành lang/tốc độ; loại trực tiếp khi va chạm cọc tiêu, rơi ngoài bãi đáp, vượt Geofence hoặc bay qua Safety Line.
-3. **Sơ đồ & Import (Track Editor):**
-   - Tải ảnh vẽ 2D (`.png` / `.jpg`) làm lớp nền (chỉnh được độ mờ) rồi chấm điểm trực tiếp lên sân để tạo đường bay, dời H-Pad, thêm cọc tiêu.
-   - Hỗ trợ nạp file **`.svg`**: tự động bóc tách tọa độ đường bay từ thẻ `<path>` / `<polyline>` và co giãn vừa khít vào vùng bay an toàn.
-   - Có sẵn 3 mẫu nhanh (`Số 8 chuẩn`, `Chữ S`, `Hình vuông 4 góc`) và hỗ trợ **Xuất / Nạp sơ đồ `.json`** để dùng lại cho nhiều đề thi khác nhau.
-4. **Nhật ký & Replay:**
-   - Ghi mẫu telemetry mỗi `100ms` (`t, x, y, z, yaw, speed, score, phase, err`).
-   - Phát lại đường bay thực tế đè lên đường chuẩn kèm biểu đồ độ cao theo thời gian.
-   - Xuất file `JSON` (kèm mã hash kiểm tra toàn vẹn) và `CSV`.
-
-## 4. Ghi chú mở rộng sang Unity / Backend
-
-Cấu trúc code tách riêng phần cấu hình thiết bị (`PROFILES`), dữ liệu sơ đồ (`track`), vòng lặp vật lý (`stepSimulation`), bộ chiếu camera (`drawFPVView`) và bộ ghi log, giúp dễ chuyển đổi sang Unity (C# / `ScriptableObject` / `Rigidbody` 6-DOF + Input System) và kết nối backend (Node.js/.NET + SQL) để xác thực kết quả và lưu bảng xếp hạng.
+1. **Bản vẽ 2D:** Mặt bằng tỉ lệ chuẩn `30m × 20m` với đầy đủ `H`, `H1/H2`, `P1–P7`, `CAM1–3`, `Bục SHV/GSV`, `Đo gió`; bật/tắt lớp hiển thị và chạm để xem thông số.
+2. **Mô phỏng bay (2D / VLOS / Chase / FPV):**
+   - **4 góc nhìn:** `Thí sinh (VLOS)` (đứng ngay vị trí thí sinh nhìn ra bãi tập), `Góc nhìn 3 (Chase)`, `FPV (Góc 1)`, và `2D + 3D` chia đôi. Hỗ trợ kéo xoay camera trực tiếp, nút `Soi bãi H` và `Reset Cam`.
+   - **Bãi tập 3D thực tế:** Mặt sân nhựa đường có vạch sơn số 8, cọc tiêu chóp nón giao thông, cọc tâm có cờ, cột đo độ cao 5m, cột gió Windsock, bãi `H / H1 / H2` và tâm chiếu bụng drone xuống mặt sân.
+   - **Điều khiển:** Hỗ trợ tay cầm USB (`Web Gamepad API` cho Xbox/PS và Radio Drone AETR/TAER), 2 cần ảo Mode 2 trên điện thoại, bàn phím (`W/S` độ cao, `A/D` xoay, phím mũi tên di chuyển, `R` hạ cánh khẩn RTH) và chế độ bay mẫu tự động.
+3. **Sơ đồ & Import:** Nạp ảnh vẽ 2D (`.png`/`.jpg`) làm nền hoặc file `.svg` tự bóc tách đường bay, chỉnh điểm trực tiếp và xuất/nạp sơ đồ `.json`.
+4. **Nhật ký & Replay:** Lưu mẫu telemetry mỗi `100ms`, phát lại quỹ đạo đè lên đường chuẩn kèm biểu đồ độ cao, xuất file `JSON` (kèm mã hash kiểm tra toàn vẹn) và `CSV`.

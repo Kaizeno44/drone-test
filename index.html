@@ -835,8 +835,8 @@
     </div>
     <div class="top-actions">
       <select id="droneProfileSelect" class="ctrl-select" title="Chọn cấu hình thiết bị bay">
-        <option value="hera">Hạng B: RtR Hera (15.5-30.5 kg | Sân 40x25m)</option>
-        <option value="stem">Hạng A: STEM/VLOS (&lt;2 kg | Sân 24x16m)</option>
+        <option value="hera">Hạng B: RtR Hera (Sân chuẩn 30x20m | Ø12m)</option>
+        <option value="stem">Hạng A: STEM/VLOS (Sân chuẩn 30x20m | Ø12m)</option>
       </select>
       <button class="btn" id="openLawBtn">Quy định VN</button>
     </div>
@@ -897,11 +897,12 @@
             <div class="seg-group" id="viewModeGroup">
               <button class="seg-btn active" data-view="split">2D + 3D</button>
               <button class="seg-btn" data-view="2d">Chỉ 2D</button>
-              <button class="seg-btn" data-view="fpv">FPV (Góc 1)</button>
+              <button class="seg-btn" data-view="vlos">Thí sinh (VLOS)</button>
               <button class="seg-btn" data-view="chase">Góc nhìn 3</button>
+              <button class="seg-btn" data-view="fpv">FPV (Góc 1)</button>
             </div>
-            <button id="btnToggleSplit3D" class="btn" style="padding:4px 8px; font-size:11px;">3D: Góc nhìn 3</button>
-            <button id="btnCamDown" class="btn" style="padding:4px 8px; font-size:11px;" title="Cúi camera nhìn xuống bãi đáp H-Pad">Soi bãi H</button>
+            <button id="btnToggleSplit3D" class="btn" style="padding:4px 8px; font-size:11px;">3D: Thí sinh (VLOS)</button>
+            <button id="btnCamDown" class="btn" style="padding:4px 8px; font-size:11px;" title="Cúi camera nhìn xuống bãi đáp H">Soi bãi H</button>
             <button id="btnCamReset" class="btn" style="padding:4px 8px; font-size:11px;" title="Đưa góc camera về mặc định">Reset Cam</button>
           </div>
           <span id="gamepadStatus" class="tag">Tay cầm USB: Chưa kết nối</span>
@@ -1030,8 +1031,8 @@
             <div>
               <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Hệ quy chiếu điều khiển</label>
               <select id="controlFrameSelect" class="ctrl-select" style="width:100%; margin-bottom:8px;">
-                <option value="nose" selected>Theo mũi Drone (Chuẩn FPV / Thực tế)</option>
-                <option value="field">Theo mặt sân (Dễ tập trên 2D)</option>
+                <option value="field" selected>Theo hướng đứng thí sinh (Dễ lái / VLOS)</option>
+                <option value="nose">Theo mũi Drone (Chuẩn FPV)</option>
               </select>
             </div>
             <div>
@@ -1262,24 +1263,48 @@
 (() => {
   'use strict';
 
+  // He toa do chuan theo ban ve sa hinh sat hach 30x20m:
+  // Goc (0;0) la tam bai H (O 3m) nam ngay tren duong do.
+  // Khu thao tac: sx in [-15, +15] (30m), sy in [0, +20] (20m).
+  // Quy doi sang toa do canvas: wx = sx + 17, wy = 21 - sy (tong khung 34m x 26m).
+  const toWX = (sx) => sx + 17;
+  const toWY = (sy) => 21 - sy;
+  const toSX = (wx) => wx - 17;
+  const toSY = (wy) => 21 - wy;
+
+  const SLIDE_POINTS = [
+    { id: 'P4', sx: 0, sy: 8, wx: toWX(0), wy: toWY(8) },
+    { id: 'P1', sx: -6, sy: 14, wx: toWX(-6), wy: toWY(14) },
+    { id: 'P2', sx: -12, sy: 8, wx: toWX(-12), wy: toWY(8) },
+    { id: 'P3', sx: -6, sy: 2, wx: toWX(-6), wy: toWY(2) },
+    { id: 'P5', sx: 6, sy: 14, wx: toWX(6), wy: toWY(14) },
+    { id: 'P6', sx: 12, sy: 8, wx: toWX(12), wy: toWY(8) },
+    { id: 'P7', sx: 6, sy: 2, wx: toWX(6), wy: toWY(2) }
+  ];
+
+  const AUX_PADS = [
+    { id: 'H1', sx: -5, sy: 18, wx: toWX(-5), wy: toWY(18), size: 2.0 },
+    { id: 'H2', sx: 5, sy: 18, wx: toWX(5), wy: toWY(18), size: 2.0 }
+  ];
+
   const PROFILES = {
     hera: {
       id: 'hera',
       name: 'RtR Hera (Hạng B)',
       licenseClass: 'Hạng B (>= 2 kg)',
       passScore: 80,
-      fieldW: 40,
-      fieldH: 25,
-      activeMarginX: 4.5,
-      activeMarginTop: 3.5,
-      safetyLineY: 20.0,
-      centerX: 20.0,
-      centerY: 10.5,
-      radius: 5.5,
-      corridorHalf: 1.5,
-      hpadX: 20.0,
-      hpadY: 17.5,
-      hpadSize: 3.0,
+      fieldW: 34,
+      fieldH: 26,
+      activeMarginX: 2.0,    // sx = -15..+15 -> 30m
+      activeMarginTop: 1.0,  // sy = 20 -> wy = 1
+      safetyLineY: 21.0,     // sy = 0 -> wy = 21 (duong do)
+      centerX: 17.0,         // sx = 0
+      centerY: 13.0,         // sy = 8 (giao tam P4)
+      radius: 6.0,           // duong kinh O 12m -> R = 6m
+      corridorHalf: 1.5,     // be rong hanh lang vang 3m (+-1.5m)
+      hpadX: 17.0,           // H: tam (0; 0)
+      hpadY: 21.0,
+      hpadSize: 3.0,         // H: O 3m
       altMin: 3.0,
       altMax: 5.0,
       altTarget: 4.0,
@@ -1294,10 +1319,10 @@
       windFactor: 0.16,
       yawRate: 1.8,
       specs: [
-        { k: 'Hạng giấy phép', v: 'Hạng B (NĐ 288)' },
+        { k: 'Khu thao tác chuẩn', v: '30m x 20m | Ø12m' },
+        { k: 'Bãi H / Phụ H1, H2', v: 'Ø3m (0;0) | 2x2m' },
         { k: 'Khối lượng / MTOW', v: '15.5 / 30.5 kg' },
-        { k: 'Kích thước bung', v: '1.0 x 1.1 x 0.62 m' },
-        { k: 'Sân / Bán kính', v: '40x25m | R=5.5m' }
+        { k: 'Hạng / Điểm đạt', v: 'Hạng B (>= 80đ)' }
       ]
     },
     stem: {
@@ -1305,36 +1330,36 @@
       name: 'STEM/VLOS Mini (Hạng A)',
       licenseClass: 'Hạng A (0.25 - <2 kg)',
       passScore: 70,
-      fieldW: 24,
-      fieldH: 16,
-      activeMarginX: 2.5,
-      activeMarginTop: 2.0,
-      safetyLineY: 12.8,
-      centerX: 12.0,
-      centerY: 6.5,
-      radius: 3.5,
-      corridorHalf: 1.1,
-      hpadX: 12.0,
-      hpadY: 11.2,
-      hpadSize: 1.6,
+      fieldW: 34,
+      fieldH: 26,
+      activeMarginX: 2.0,
+      activeMarginTop: 1.0,
+      safetyLineY: 21.0,
+      centerX: 17.0,
+      centerY: 13.0,
+      radius: 6.0,
+      corridorHalf: 1.5,
+      hpadX: 17.0,
+      hpadY: 21.0,
+      hpadSize: 3.0,
       altMin: 2.5,
       altMax: 4.5,
       altTarget: 3.5,
       massKg: 1.2,
       mtowKg: 1.8,
-      spanM: 0.42,
-      maxAccelXY: 8.5,
-      dragXY: 2.1,
+      spanM: 0.45,
+      maxAccelXY: 8.2,
+      dragXY: 2.0,
       maxSpeedXY: 7.5,
-      maxAccelZ: 6.0,
-      dragZ: 2.8,
-      windFactor: 0.34,
-      yawRate: 2.5,
+      maxAccelZ: 5.8,
+      dragZ: 2.7,
+      windFactor: 0.32,
+      yawRate: 2.4,
       specs: [
-        { k: 'Hạng giấy phép', v: 'Hạng A (VLOS)' },
+        { k: 'Khu thao tác chuẩn', v: '30m x 20m | Ø12m' },
+        { k: 'Bãi H / Phụ H1, H2', v: 'Ø3m (0;0) | 2x2m' },
         { k: 'Khối lượng / MTOW', v: '1.2 / < 2.0 kg' },
-        { k: 'Sải cánh', v: '0.42 m' },
-        { k: 'Sân / Bán kính', v: '24x16m | R=3.5m' }
+        { k: 'Hạng / Điểm đạt', v: 'Hạng A (>= 70đ)' }
       ]
     }
   };
@@ -1419,89 +1444,75 @@
   }
 
   function getFieldZones(p) {
-    const pylA = track.pylons[0] || { x: p.centerX - p.radius, y: p.centerY };
+    const pylA = track.pylons[0] || { x: toWX(-6), y: toWY(8) };
     const pylB = track.pylons[1] || null;
     return [
       {
         id: 'figure8',
-        name: `1. Hành lang quỹ đạo (${track.name})`,
-        badge: `${track.waypoints.length} cổng | +- ${p.corridorHalf}m`,
+        name: '1. Hai vòng số 8 (Ø 12 m • hành lang 3 m)',
+        badge: 'P1..P7 | ±1.5m',
         x: p.centerX, y: p.centerY, hitR: p.radius * 1.1,
-        desc: `Độ cao bài thi ${p.altMin} - ${p.altMax}m, sai số hành lang tối đa +- ${p.corridorHalf}m. Có thể thay đổi sơ đồ ở tab Sơ đồ & Import.`,
-        law: 'QĐ 2426/QĐ-BQP: đánh giá phối hợp 4 kênh điều khiển'
-      },
-      {
-        id: 'pylons',
-        name: `2. Cọc tiêu định tâm (${track.pylons.length} cọc)`,
-        badge: 'Vật cản sân',
-        x: pylA.x, y: pylA.y, hitR: 2.0,
-        altPoint: pylB ? { x: pylB.x, y: pylB.y } : null,
-        desc: 'Cọc tiêu phản quang cao 2m đánh dấu tâm vòng quay / chướng ngại vật.',
-        law: 'Va chạm cọc tiêu = Loại trực tiếp (0 điểm)'
+        desc: `Hai vòng đường kính Ø12m (R=6m) giao nhau tại P4 (0; 8). 7 mốc chuẩn: P1(-6;14), P2(-12;8), P3(-6;2), P4(0;8), P5(6;14), P6(12;8), P7(6;2).`,
+        law: 'Bề rộng hành lang vàng 3m; độ cao thi 3–5m (Hạng B)'
       },
       {
         id: 'hpad',
-        name: '3. Bãi cất / hạ cánh (H-Pad)',
-        badge: `${p.hpadSize}m x ${p.hpadSize}m`,
-        x: track.hpad.x, y: track.hpad.y, hitR: p.hpadSize * 0.8,
-        desc: `Bãi đáp phẳng có chữ H và vòng đồng tâm chấm độ chính xác khi hạ cánh cho ${p.name}.`,
-        law: 'Hạ cánh ngoài bãi đáp bị loại trực tiếp'
+        name: '2. Bãi cất / hạ cánh chính H',
+        badge: 'Ø 3 m • tâm (0; 0)',
+        x: track.hpad.x, y: track.hpad.y, hitR: 2.2,
+        desc: 'Vùng tròn đường kính 3m tại gốc tọa độ (0; 0) ngay trên đường an toàn đỏ. Điểm xuất phát và hạ cánh kết thúc bài thi.',
+        law: 'Hạ cánh ngoài bãi H bị đánh trượt trực tiếp'
       },
       {
-        id: 'geofence',
-        name: '4. Vùng đệm & Geofence',
-        badge: `Đệm ${p.activeMarginX}m`,
-        x: p.activeMarginX * 0.5, y: p.centerY, hitR: 2.4,
-        desc: 'Vành đai an toàn bao quanh vùng bay hoạt động, giới hạn không gian sát hạch.',
-        law: 'Vượt ranh giới Geofence = Loại trực tiếp'
+        id: 'auxpads',
+        name: '3. Hai bãi đáp phụ H1 & H2',
+        badge: '2 m × 2 m',
+        x: toWX(-5), y: toWY(18), hitR: 1.8,
+        altPoint: { x: toWX(5), y: toWY(18) },
+        desc: 'Bãi H1 (-5; 18) và H2 (5; 18) kích thước 2m×2m nằm phía trên 2 vòng số 8, dùng cho bài tập hạ cánh chuyển bãi / dự phòng.',
+        law: 'Đúng vị trí chuẩn trên sơ đồ sát hạch 30×20m'
+      },
+      {
+        id: 'pylons',
+        name: '4. Tâm 2 vòng tròn (-6; 8) & (6; 8)',
+        badge: 'Cách nhau 12 m',
+        x: pylA.x, y: pylA.y, hitR: 2.0,
+        altPoint: pylB ? { x: pylB.x, y: pylB.y } : null,
+        desc: 'Hai cọc tâm cách nhau 12m để phi công căn đều bán kính 6m khi lượn vòng trái và vòng phải.',
+        law: 'Va chạm cọc tâm = Loại trực tiếp (0 điểm)'
       },
       {
         id: 'pilot',
-        name: '5. Khu vực Phi công (Pilot Box)',
-        badge: 'Sau Safety Line',
-        x: p.centerX, y: p.fieldH - 1.6, hitR: 2.2,
-        desc: 'Vị trí đứng của thí sinh đối diện sân để quan sát trực quan (VLOS).',
-        law: 'Luật PKND 2024: cấm bay qua đầu người điều khiển'
+        name: '5. Vị trí đứng thí sinh (sau đường tâm)',
+        badge: 'VLOS • Hướng lên H',
+        x: toWX(0), y: toWY(-2.6), hitR: 2.2,
+        desc: 'Thí sinh đứng sau đường an toàn màu đỏ, thẳng trục tâm (0; 0) -> P4 (0; 8) để quan sát trực quan toàn sân.',
+        law: 'Luật PKND 2024: Cấm bay vượt đường đỏ vào khu thí sinh'
       },
       {
-        id: 'gcs',
-        name: '6. Trạm Giám khảo & GCS',
-        badge: 'Telemetry / Video',
-        x: p.centerX - p.fieldW * 0.28, y: p.fieldH - 1.7, hitR: 2.4,
-        desc: 'Theo dõi dữ liệu đo xa thời gian thực, ghi hình và lưu Flight Log.',
-        law: 'Bắt buộc theo QĐ 2426/QĐ-BQP'
+        id: 'shv',
+        name: '6. Bục SHV, GSV (cao ≥ 2,0 m)',
+        badge: 'Sát hạch & Giám sát',
+        x: toWX(-8), y: toWY(-3.0), hitR: 2.4,
+        desc: 'Bục cao tối thiểu 2,0m đặt sau đường đỏ cho Sát hạch viên và Giám sát viên quan sát độ cao, quỹ đạo và chấm điểm.',
+        law: 'Quy định giám sát trực tiếp theo QĐ 2426/QĐ-BQP'
       },
       {
-        id: 'battery',
-        name: '7. Khu kỹ thuật, Pin & PCCC',
-        badge: 'An toàn cháy nổ',
-        x: p.centerX + p.fieldW * 0.28, y: p.fieldH - 1.7, hitR: 2.4,
-        desc: 'Bàn kiểm tra tiền bay, hộp chống cháy pin LiPo và bình chữa cháy CO2.',
-        law: 'An toàn mặt đất cho UAV cỡ lớn'
+        id: 'cams',
+        name: '7. Hệ thống Camera CAM1, CAM2, CAM3',
+        badge: '3 góc quay lưu hồ sơ',
+        x: toWX(-14), y: toWY(-1.6), hitR: 2.0,
+        altPoint: { x: toWX(14), y: toWY(-1.6) },
+        desc: 'CAM1 (dưới trái), CAM2 (dưới phải) và CAM3 (trên trái) ghi hình toàn bộ quá trình sát hạch kết hợp Flight Log.',
+        law: 'Bắt buộc ghi hình đối chiếu theo QĐ 2426/QĐ-BQP'
       },
       {
         id: 'windsock',
-        name: '8. Cột đo gió (Windsock)',
-        badge: 'Khí tượng sân',
-        x: p.fieldW - 2.2, y: 2.4, hitR: 2.0,
-        desc: 'Đo tốc độ và hướng gió tức thời trước khi cất cánh.',
-        law: 'Điều kiện thời tiết an toàn trước khi ARM'
-      },
-      {
-        id: 'rtk',
-        name: '9. Trạm định vị RTK Base',
-        badge: 'Độ chính xác cm',
-        x: 2.2, y: 2.4, hitR: 2.0,
-        desc: 'Trạm tham chiếu RTK-GNSS hoặc camera định vị mặt bằng phục vụ chấm điểm tự động.',
-        law: 'Đảm bảo độ chính xác dữ liệu Flight Log'
-      },
-      {
-        id: 'barrier',
-        name: '10. Đường an toàn (Safety Line)',
-        badge: 'Ranh giới cách ly',
-        x: p.centerX, y: p.safetyLineY, hitR: 1.5,
-        desc: 'Ngăn cách hoàn toàn vùng bay với khu vực phi công, giám khảo và khán giả.',
-        law: 'Vượt qua Safety Line = Loại trực tiếp'
+        name: '8. Thiết bị Đo gió',
+        badge: 'Góc trên phải',
+        x: toWX(16), y: toWY(19.5), hitR: 2.0,
+        desc: 'Đặt tại góc trên phải ngoài khu thao tác 30×20m để giám sát tốc độ và hướng gió trong suốt buổi thi.',
+        law: 'Đảm bảo điều kiện khí tượng an toàn trước khi bay'
       }
     ];
   }
@@ -1602,7 +1613,7 @@
       ctx.fillText('SAFETY LINE - NO FLY OVER', toPxX(actX1 + 0.4), toPxY(actY2 - 0.35));
     }
 
-    // Ve hanh lang & duong tam quy dao (ho tro ca So 8 chuan lan So do tuy chinh)
+    // Ve hanh lang & duong tam quy dao (ho tro ca So 8 chuan slide 30x20m lan So do tuy chinh)
     if (track.isDefaultFigure8) {
       const lx = p.centerX - p.radius;
       const rx = p.centerX + p.radius;
@@ -1610,7 +1621,8 @@
 
       if (layers.corridor) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(47, 129, 247, 0.12)';
+        // Hanh lang vang chuan be rong 3m (+-1.5m) giong ban ve de bai
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.24)';
         ctx.lineWidth = p.corridorHalf * 2 * scale;
         ctx.beginPath();
         ctx.arc(toPxX(lx), toPxY(cy), p.radius * scale, 0, Math.PI * 2);
@@ -1619,7 +1631,7 @@
         ctx.arc(toPxX(rx), toPxY(cy), p.radius * scale, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(47, 129, 247, 0.35)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
         ctx.lineWidth = 1;
         [p.radius + p.corridorHalf, Math.max(0.5, p.radius - p.corridorHalf)].forEach((rad) => {
           ctx.beginPath();
@@ -1646,6 +1658,47 @@
       drawArrow(ctx, toPxX(lx), toPxY(cy - p.radius), Math.PI, '#58a6ff', 6);
       drawArrow(ctx, toPxX(rx), toPxY(cy - p.radius), 0, '#58a6ff', 6);
       ctx.restore();
+
+      // Truc tam tu vi tri thi sinh -> H -> P4
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(toPxX(p.centerX), toPxY(p.fieldH - 1.5));
+      ctx.lineTo(toPxX(p.centerX), toPxY(p.activeMarginTop));
+      ctx.stroke();
+
+      // 7 diem moc tim P1..P7 theo dung toa do ban ve de bai
+      SLIDE_POINTS.forEach((pt) => {
+        const px = toPxX(pt.wx), py = toPxY(pt.wy);
+        ctx.fillStyle = '#c026d3';
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(3.5, scale * 0.22), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f0abfc';
+        ctx.font = `600 ${Math.max(8, scale * 0.36)}px monospace`;
+        ctx.textAlign = 'center';
+        const dyLbl = pt.id === 'P1' || pt.id === 'P5' ? -7 : pt.id === 'P3' || pt.id === 'P7' ? 12 : -8;
+        ctx.fillText(`${pt.id}(${pt.sx};${pt.sy})`, px, py + dyLbl);
+      });
+
+      // 2 bai dap phu H1 (-5;18) & H2 (5;18) kich thuoc 2m x 2m
+      AUX_PADS.forEach((ap) => {
+        const as = ap.size * scale;
+        const ax = toPxX(ap.wx), ay = toPxY(ap.wy);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(ax - as / 2, ay - as / 2, as, as);
+        ctx.strokeRect(ax - as / 2, ay - as / 2, as, as);
+        ctx.fillStyle = '#fde047';
+        ctx.font = `700 ${Math.max(8, scale * 0.42)}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ap.id, ax, ay);
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = `600 ${Math.max(7.5, scale * 0.32)}px monospace`;
+        ctx.fillText(`(${ap.sx};${ap.sy})`, ax, ay + as / 2 + 9);
+      });
     } else if (track.waypoints.length >= 2) {
       if (layers.corridor) {
         ctx.save();
@@ -1710,71 +1763,85 @@
       ctx.fillText(pyl.label || `PYLON ${i + 1}`, px, py - 0.6 * scale);
     });
 
-    // Bai dap H-Pad
-    const hs = p.hpadSize * scale;
+    // Bai dap chinh H hinh tron O 3m tai tam (0; 0)
+    const hr = (p.hpadSize / 2) * scale;
     const hx = toPxX(track.hpad.x), hy = toPxY(track.hpad.y);
     ctx.fillStyle = '#1f252e';
-    ctx.strokeStyle = '#d29922';
-    ctx.lineWidth = 1.8;
-    ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
-    ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
-
-    ctx.strokeStyle = 'rgba(210, 153, 34, 0.5)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(hx, hy, hs * 0.4, 0, Math.PI * 2);
+    ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#e3b341';
-    ctx.font = `700 ${Math.max(10, hs * 0.5)}px monospace`;
+    ctx.fillStyle = '#fde047';
+    ctx.font = `700 ${Math.max(10, hr * 0.9)}px monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('H', hx, hy + 1);
     ctx.textBaseline = 'alphabetic';
 
     if (layers.facilities) {
-      const boxY = p.fieldH - 1.7;
-      drawZoneBox(ctx, toPxX(p.centerX), toPxY(boxY), 2.8 * scale, 1.8 * scale, '#58a6ff', 'PILOT BOX');
-      drawZoneBox(ctx, toPxX(p.centerX - p.fieldW * 0.28), toPxY(boxY), 4.8 * scale, 1.8 * scale, '#8b949e', 'GCS / JURY');
-      drawZoneBox(ctx, toPxX(p.centerX + p.fieldW * 0.28), toPxY(boxY), 4.8 * scale, 1.8 * scale, '#d29922', 'BATTERY/PCCC');
-
-      const wx = toPxX(p.fieldW - 2.2), wy = toPxY(2.4);
-      ctx.fillStyle = '#dce3ec';
+      // Vi tri dung thi sinh (tam giac xanh sau bai H)
+      const px0 = toPxX(p.centerX), py0 = toPxY(toWY(-2.5));
+      ctx.fillStyle = '#3b82f6';
       ctx.beginPath();
-      ctx.arc(wx, wy, 3, 0, Math.PI * 2);
+      ctx.moveTo(px0, py0 - 7);
+      ctx.lineTo(px0 - 6, py0 + 5);
+      ctx.lineTo(px0 + 6, py0 + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = `600 ${Math.max(8, scale * 0.35)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText('THÍ SINH (VLOS)', px0, py0 + 15);
+
+      // Buc SHV, GSV cao >= 2,0m ben trai thi sinh
+      drawZoneBox(ctx, toPxX(toWX(-8)), toPxY(toWY(-3.2)), 6.2 * scale, 1.8 * scale, '#60a5fa', 'BỤC SHV, GSV >=2m');
+
+      // CAM1, CAM2, CAM3 dung vi tri tren slide
+      [
+        { x: toWX(-14), y: toWY(-1.6), lbl: 'CAM1' },
+        { x: toWX(14), y: toWY(-1.6), lbl: 'CAM2' },
+        { x: toWX(-15.8), y: toWY(20.4), lbl: 'CAM3' }
+      ].forEach((cam) => {
+        const cxm = toPxX(cam.x), cym = toPxY(cam.y);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(cxm - 5, cym - 3.5, 10, 7);
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = `600 ${Math.max(7.5, scale * 0.34)}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(cam.lbl, cxm, cym + 11);
+      });
+
+      // Do gio goc tren phai
+      const wx = toPxX(toWX(16)), wy = toPxY(toWY(19.5));
+      ctx.fillStyle = '#3b82f6';
+      ctx.beginPath();
+      ctx.moveTo(wx, wy - 7);
+      ctx.lineTo(wx - 6, wy + 5);
+      ctx.lineTo(wx + 6, wy + 5);
+      ctx.closePath();
       ctx.fill();
       const flutter = Math.sin(timeSec * 6) * (windSpeed > 0 ? 0.1 : 0);
-      const sockLen = windSpeed > 0 ? Math.min(20, 8 + windSpeed * 1.5) : 6;
-      ctx.strokeStyle = '#e37933';
-      ctx.lineWidth = 3;
+      const sockLen = windSpeed > 0 ? Math.min(18, 7 + windSpeed * 1.4) : 6;
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.moveTo(wx, wy);
       ctx.lineTo(wx + Math.cos(flutter) * sockLen, wy + Math.sin(flutter) * sockLen);
       ctx.stroke();
-      ctx.fillStyle = '#8a96a8';
-      ctx.font = `600 ${Math.max(8, scale * 0.34)}px monospace`;
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = `600 ${Math.max(7.5, scale * 0.33)}px monospace`;
       ctx.textAlign = 'center';
-      ctx.fillText(`WIND ${windSpeed.toFixed(1)}m/s`, wx, wy - 7);
-
-      const rxp = toPxX(2.2), ryp = toPxY(2.4);
-      ctx.fillStyle = '#2ea043';
-      ctx.beginPath();
-      ctx.arc(rxp, ryp, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(46, 160, 67, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(rxp, ryp, 6 + (Math.sin(timeSec * 3) + 1) * 2.2, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#7ee787';
-      ctx.fillText('RTK BASE', rxp, ryp - 8);
+      ctx.fillText(`ĐO GIÓ ${windSpeed.toFixed(1)}`, wx - 4, wy + 15);
     }
 
     if (layers.dims) {
       ctx.fillStyle = '#9aa6b8';
       ctx.font = `600 ${Math.max(8, scale * 0.36)}px monospace`;
       ctx.textAlign = 'center';
-      ctx.fillText(`FIELD: ${p.fieldW}m x ${p.fieldH}m`, toPxX(p.fieldW / 2), toPxY(1.1));
+      ctx.fillText('KHU THAO TÁC: 30m x 20m | Ø12m | H: Ø3m (0;0)', toPxX(p.fieldW / 2), toPxY(0.7));
     }
 
     ctx.strokeStyle = '#36404e';
@@ -1963,25 +2030,43 @@
     const cy = h / 2;
     const fov = w * 0.82;
     const isChase = camMode === 'chase';
+    const isVLOS = camMode === 'vlos';
 
-    // Vi tri va goc xoay Camera (ket hop Gimbal / Orbit pan-tilt nguoi dung keo)
-    const viewYaw = drone.yaw + camCtrl.yawOffset;
+    // Vi tri va goc xoay Camera (FPV / Chase Cam / Goc nhin Thi sinh VLOS)
+    let camX, camY, camZ, viewYaw, pitchTilt, rollTilt;
+    if (isVLOS) {
+      // Dung tai dung Vi tri dung thi sinh (sau bai H, cao tam mat 1.7m) nhin thang theo con drone
+      camX = p.centerX;
+      camY = toWY(-3.2);
+      camZ = 1.75;
+      const dxD = drone.x - camX;
+      const dyD = drone.y - camY;
+      const horizD = Math.max(0.5, Math.hypot(dxD, dyD));
+      viewYaw = Math.atan2(dyD, dxD) + camCtrl.yawOffset;
+      const autoPitch = Math.atan2((drone.z + 0.2) - camZ, horizD);
+      pitchTilt = clamp(autoPitch + camCtrl.pitchOffset, -1.35, 0.75);
+      rollTilt = 0;
+    } else {
+      viewYaw = drone.yaw + camCtrl.yawOffset;
+      const cosY0 = Math.cos(viewYaw), sinY0 = Math.sin(viewYaw);
+      const chaseDist = p.id === 'hera' ? 5.2 : 3.6;
+      const chaseHeight = p.id === 'hera' ? 2.1 : 1.5;
+
+      camX = isChase ? drone.x - cosY0 * chaseDist : drone.x + Math.cos(drone.yaw) * 0.35;
+      camY = isChase ? drone.y - sinY0 * chaseDist : drone.y + Math.sin(drone.yaw) * 0.35;
+      camZ = isChase
+        ? Math.max(0.8, drone.z + chaseHeight - Math.sin(camCtrl.pitchOffset) * 2.2)
+        : drone.z + 0.38;
+
+      pitchTilt = clamp((isChase ? -0.36 : (drone.pitchAngle * 0.35 - 0.28)) + camCtrl.pitchOffset, -1.45, 0.55);
+      rollTilt = isChase ? drone.rollAngle * 0.15 : drone.rollAngle * 0.45;
+    }
+
     const cosY = Math.cos(viewYaw), sinY = Math.sin(viewYaw);
-    const chaseDist = p.id === 'hera' ? 5.2 : 3.6;
-    const chaseHeight = p.id === 'hera' ? 2.1 : 1.5;
-
-    const camX = isChase ? drone.x - cosY * chaseDist : drone.x + Math.cos(drone.yaw) * 0.35;
-    const camY = isChase ? drone.y - sinY * chaseDist : drone.y + Math.sin(drone.yaw) * 0.35;
-    const camZ = isChase
-      ? Math.max(0.8, drone.z + chaseHeight - Math.sin(camCtrl.pitchOffset) * 2.2)
-      : drone.z + 0.38;
-
-    const pitchTilt = clamp((isChase ? -0.36 : (drone.pitchAngle * 0.35 - 0.28)) + camCtrl.pitchOffset, -1.45, 0.55);
-    const rollTilt = isChase ? drone.rollAngle * 0.15 : drone.rollAngle * 0.45;
     const cosP = Math.cos(pitchTilt), sinP = Math.sin(pitchTilt);
     const cosR = Math.cos(rollTilt), sinR = Math.sin(rollTilt);
 
-    function project(wx, wy, wz) {
+    function toCamSpace(wx, wy, wz) {
       const dx = wx - camX;
       const dy = wy - camY;
       const dz = wz - camZ;
@@ -1994,27 +2079,59 @@
       const fwd1 = fwd0 * cosP + up0 * sinP;
       const up1 = -fwd0 * sinP + up0 * cosP;
 
-      if (fwd1 <= 0.3) return null;
-
       const right2 = right0 * cosR - up1 * sinR;
       const up2 = right0 * sinR + up1 * cosR;
+      return { fwd: fwd1, right: right2, up: up2 };
+    }
 
+    const NEAR_Z = 0.35;
+
+    function camToScreen(c) {
       return {
-        x: cx + (right2 / fwd1) * fov,
-        y: cy - (up2 / fwd1) * fov,
-        depth: fwd1
+        x: cx + (c.right / c.fwd) * fov,
+        y: cy - (c.up / c.fwd) * fov,
+        depth: c.fwd
       };
     }
 
-    function drawPoly3D(pts3D, fillStyle, strokeStyle, lw = 1) {
-      const projected = [];
-      for (const pt of pts3D) {
-        const pr = project(pt[0], pt[1], pt[2]);
-        if (!pr) return false;
-        projected.push(pr);
+    function project(wx, wy, wz) {
+      const c = toCamSpace(wx, wy, wz);
+      if (c.fwd <= NEAR_Z) return null;
+      return camToScreen(c);
+    }
+
+    // Sutherland-Hodgman near-plane clipping (giu nguyen mat san & H-Pad khi cui camera Soi bai H)
+    function clipPolyNear(camPts) {
+      const out = [];
+      const n = camPts.length;
+      for (let i = 0; i < n; i++) {
+        const a = camPts[i];
+        const b = camPts[(i + 1) % n];
+        const aIn = a.fwd >= NEAR_Z;
+        const bIn = b.fwd >= NEAR_Z;
+        if (aIn && bIn) {
+          out.push(b);
+        } else if (aIn && !bIn) {
+          const t = (NEAR_Z - a.fwd) / (b.fwd - a.fwd);
+          out.push({ fwd: NEAR_Z, right: a.right + (b.right - a.right) * t, up: a.up + (b.up - a.up) * t });
+        } else if (!aIn && bIn) {
+          const t = (NEAR_Z - a.fwd) / (b.fwd - a.fwd);
+          out.push({ fwd: NEAR_Z, right: a.right + (b.right - a.right) * t, up: a.up + (b.up - a.up) * t });
+          out.push(b);
+        }
       }
+      return out;
+    }
+
+    function drawPoly3D(pts3D, fillStyle, strokeStyle, lw = 1) {
+      const clipped = clipPolyNear(pts3D.map((pt) => toCamSpace(pt[0], pt[1], pt[2])));
+      if (clipped.length < 3) return false;
       ctx.beginPath();
-      projected.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      clipped.forEach((c, i) => {
+        const s = camToScreen(c);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
       ctx.closePath();
       if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
       if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lw; ctx.stroke(); }
@@ -2022,61 +2139,78 @@
     }
 
     function drawLine3D(x1, y1, z1, x2, y2, z2, color, lw = 1) {
-      const a = project(x1, y1, z1);
-      const b = project(x2, y2, z2);
-      if (!a || !b) return;
+      let a = toCamSpace(x1, y1, z1);
+      let b = toCamSpace(x2, y2, z2);
+      if (a.fwd < NEAR_Z && b.fwd < NEAR_Z) return;
+      if (a.fwd < NEAR_Z) {
+        const t = (NEAR_Z - a.fwd) / (b.fwd - a.fwd);
+        a = { fwd: NEAR_Z, right: a.right + (b.right - a.right) * t, up: a.up + (b.up - a.up) * t };
+      } else if (b.fwd < NEAR_Z) {
+        const t = (NEAR_Z - b.fwd) / (a.fwd - b.fwd);
+        b = { fwd: NEAR_Z, right: b.right + (a.right - b.right) * t, up: b.up + (a.up - b.up) * t };
+      }
+      const sa = camToScreen(a);
+      const sb = camToScreen(b);
       ctx.strokeStyle = color;
       ctx.lineWidth = lw;
       ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.moveTo(sa.x, sa.y);
+      ctx.lineTo(sb.x, sb.y);
       ctx.stroke();
     }
 
-    // 1. Bau troi xanh tu nhien + may nhe + chan troi bai tap ngoai troi
+    // 1. Xoa sach nen moi frame (chong nhoe vet khi cui camera manh) + Ve troi/dat
+    ctx.fillStyle = '#3b5632';
+    ctx.fillRect(0, 0, w, h);
+
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(-rollTilt);
-    const horizonY = Math.tan(pitchTilt) * fov;
-    const diag = Math.hypot(w, h) * 1.45;
+    const rawHorizonY = Math.tan(pitchTilt) * fov;
+    const diag = Math.hypot(w, h) * 1.5;
+    const horizonY = clamp(rawHorizonY, -diag, diag);
 
-    const skyGrad = ctx.createLinearGradient(0, horizonY - h * 0.9, 0, horizonY);
-    skyGrad.addColorStop(0, '#1d4675');
-    skyGrad.addColorStop(0.5, '#5287bd');
-    skyGrad.addColorStop(1, '#bfd6eb');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(-diag, -diag + horizonY, diag * 2, diag);
+    if (horizonY > -diag + 1) {
+      const skyGrad = ctx.createLinearGradient(0, horizonY - h * 0.9, 0, horizonY);
+      skyGrad.addColorStop(0, '#1d4675');
+      skyGrad.addColorStop(0.5, '#5287bd');
+      skyGrad.addColorStop(1, '#bfd6eb');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(-diag, -diag * 2, diag * 2, horizonY + diag * 2);
+    }
 
-    // Tham co ngoai ria bai tap
-    const gndGrad = ctx.createLinearGradient(0, horizonY, 0, horizonY + h * 0.9);
-    gndGrad.addColorStop(0, '#5a784c');
-    gndGrad.addColorStop(0.3, '#415d37');
-    gndGrad.addColorStop(1, '#2a3e24');
-    ctx.fillStyle = gndGrad;
-    ctx.fillRect(-diag, horizonY, diag * 2, diag);
+    if (horizonY < diag - 1) {
+      const gndGrad = ctx.createLinearGradient(0, horizonY, 0, horizonY + h * 0.9);
+      gndGrad.addColorStop(0, '#5a784c');
+      gndGrad.addColorStop(0.3, '#415d37');
+      gndGrad.addColorStop(1, '#2a3e24');
+      ctx.fillStyle = gndGrad;
+      ctx.fillRect(-diag, horizonY, diag * 2, diag * 2 - horizonY);
+    }
 
-    // Hang cay & nha xuong khu cong nghe cao o chan troi (cuon theo viewYaw)
-    const yawShift = ((viewYaw / (Math.PI * 2)) * 460) % 460;
-    for (let k = -2; k <= 3; k++) {
-      const bx = k * 460 - yawShift - 230;
-      ctx.fillStyle = 'rgba(54, 77, 62, 0.72)';
-      ctx.beginPath();
-      ctx.moveTo(bx, horizonY);
-      ctx.lineTo(bx + 35, horizonY - 12);
-      ctx.lineTo(bx + 75, horizonY - 8);
-      ctx.lineTo(bx + 125, horizonY - 16);
-      ctx.lineTo(bx + 180, horizonY - 9);
-      ctx.lineTo(bx + 260, horizonY - 15);
-      ctx.lineTo(bx + 350, horizonY - 10);
-      ctx.lineTo(bx + 460, horizonY);
-      ctx.closePath();
-      ctx.fill();
+    // Hang cay & nha xuong khu cong nghe cao o chan troi (chi ve khi chan troi nam trong khung nhin)
+    if (horizonY > -diag * 0.9 && horizonY < diag * 0.9) {
+      const yawShift = ((viewYaw / (Math.PI * 2)) * 460) % 460;
+      for (let k = -2; k <= 3; k++) {
+        const bx = k * 460 - yawShift - 230;
+        ctx.fillStyle = 'rgba(54, 77, 62, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(bx, horizonY);
+        ctx.lineTo(bx + 35, horizonY - 12);
+        ctx.lineTo(bx + 75, horizonY - 8);
+        ctx.lineTo(bx + 125, horizonY - 16);
+        ctx.lineTo(bx + 180, horizonY - 9);
+        ctx.lineTo(bx + 260, horizonY - 15);
+        ctx.lineTo(bx + 350, horizonY - 10);
+        ctx.lineTo(bx + 460, horizonY);
+        ctx.closePath();
+        ctx.fill();
 
-      // Hangar / nha xuong xa
-      ctx.fillStyle = 'rgba(65, 78, 94, 0.75)';
-      ctx.fillRect(bx + 135, horizonY - 22, 46, 22);
-      ctx.fillStyle = 'rgba(88, 102, 118, 0.75)';
-      ctx.fillRect(bx + 305, horizonY - 18, 38, 18);
+        ctx.fillStyle = 'rgba(65, 78, 94, 0.75)';
+        ctx.fillRect(bx + 135, horizonY - 22, 46, 22);
+        ctx.fillStyle = 'rgba(88, 102, 118, 0.75)';
+        ctx.fillRect(bx + 305, horizonY - 18, 38, 18);
+      }
     }
     ctx.restore();
 
@@ -2126,32 +2260,45 @@
     const flutter = Math.sin(timeSec * 7) * (windSpd > 0 ? 0.15 : 0);
     drawLine3D(wx, wy, 3.1, wx + sockLen, wy + flutter, 3.1 - sockDroop, '#f97316', 5);
 
-    // 3. Bai dap be tong H-Pad son vang-trang sac net
-    const hs = p.hpadSize / 2;
+    // 3. Bai dap chinh H hinh tron O 3m tai tam (0;0) & 2 bai phu H1 (-5;18), H2 (5;18)
+    const hr = p.hpadSize / 2;
     const hx = track.hpad.x, hy = track.hpad.y;
-    drawPoly3D(
-      [[hx - hs, hy - hs, 0.02], [hx + hs, hy - hs, 0.02], [hx + hs, hy + hs, 0.02], [hx - hs, hy + hs, 0.02]],
-      '#252b33', '#f59e0b', 2.5
-    );
-    drawLine3D(hx - hs * 0.36, hy - hs * 0.48, 0.04, hx - hs * 0.36, hy + hs * 0.48, 0.04, '#fbbf24', 3);
-    drawLine3D(hx + hs * 0.36, hy - hs * 0.48, 0.04, hx + hs * 0.36, hy + hs * 0.48, 0.04, '#fbbf24', 3);
-    drawLine3D(hx - hs * 0.36, hy, 0.04, hx + hs * 0.36, hy, 0.04, '#fbbf24', 3);
+    const hPoly = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      hPoly.push([hx + Math.cos(a) * hr, hy + Math.sin(a) * hr, 0.025]);
+    }
+    drawPoly3D(hPoly, '#252b33', '#f59e0b', 2.4);
+    drawLine3D(hx - hr * 0.42, hy - hr * 0.5, 0.04, hx - hr * 0.42, hy + hr * 0.5, 0.04, '#fbbf24', 3);
+    drawLine3D(hx + hr * 0.42, hy - hr * 0.5, 0.04, hx + hr * 0.42, hy + hr * 0.5, 0.04, '#fbbf24', 3);
+    drawLine3D(hx - hr * 0.42, hy, 0.04, hx + hr * 0.42, hy, 0.04, '#fbbf24', 3);
 
-    // Khu vuc Pilot Box & Leu giam khao GCS phia sau Safety Line
-    const pbX = p.centerX, pbY = p.fieldH - 1.7;
+    // 2 bai phu H1 & H2 (2m x 2m)
+    AUX_PADS.forEach((ap) => {
+      const hs2 = ap.size / 2;
+      drawPoly3D(
+        [[ap.wx - hs2, ap.wy - hs2, 0.025], [ap.wx + hs2, ap.wy - hs2, 0.025], [ap.wx + hs2, ap.wy + hs2, 0.025], [ap.wx - hs2, ap.wy + hs2, 0.025]],
+        '#2c333d', '#eab308', 1.8
+      );
+      const lblP = project(ap.wx, ap.wy, 0.08);
+      if (lblP) {
+        ctx.fillStyle = '#fde047';
+        ctx.font = '700 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(ap.id, lblP.x, lblP.y);
+      }
+    });
+
+    // Buc SHV, GSV cao 2.0m ben trai thi sinh
+    const shvX = toWX(-8), shvY = toWY(-3.2);
     drawPoly3D(
-      [[pbX - 1.2, pbY - 0.9, 0.02], [pbX + 1.2, pbY - 0.9, 0.02], [pbX + 1.2, pbY + 0.9, 0.02], [pbX - 1.2, pbY + 0.9, 0.02]],
-      'rgba(47, 129, 247, 0.25)', '#60a5fa', 1.6
+      [[shvX - 2.4, shvY - 0.9, 2.0], [shvX + 2.4, shvY - 0.9, 2.0], [shvX + 2.4, shvY + 0.9, 2.0], [shvX - 2.4, shvY + 0.9, 2.0]],
+      '#1e3a5f', '#93c5fd', 1.4
     );
-    const gcsX = p.centerX - p.fieldW * 0.28, gcsY = p.fieldH - 1.7;
-    drawPoly3D(
-      [[gcsX - 2.3, gcsY - 1.0, 2.3], [gcsX + 2.3, gcsY - 1.0, 2.3], [gcsX + 2.3, gcsY + 1.0, 2.3], [gcsX - 2.3, gcsY + 1.0, 2.3]],
-      '#1e3a5f', '#e2e8f0', 1.4
-    );
-    drawLine3D(gcsX - 2.3, gcsY - 1.0, 0, gcsX - 2.3, gcsY - 1.0, 2.3, '#cbd5e1', 2);
-    drawLine3D(gcsX + 2.3, gcsY - 1.0, 0, gcsX + 2.3, gcsY - 1.0, 2.3, '#cbd5e1', 2);
-    drawLine3D(gcsX - 2.3, gcsY + 1.0, 0, gcsX - 2.3, gcsY + 1.0, 2.3, '#cbd5e1', 2);
-    drawLine3D(gcsX + 2.3, gcsY + 1.0, 0, gcsX + 2.3, gcsY + 1.0, 2.3, '#cbd5e1', 2);
+    drawLine3D(shvX - 2.4, shvY - 0.9, 0, shvX - 2.4, shvY - 0.9, 2.0, '#cbd5e1', 2);
+    drawLine3D(shvX + 2.4, shvY - 0.9, 0, shvX + 2.4, shvY - 0.9, 2.0, '#cbd5e1', 2);
+    drawLine3D(shvX - 2.4, shvY + 0.9, 0, shvX - 2.4, shvY + 0.9, 2.0, '#cbd5e1', 2);
+    drawLine3D(shvX + 2.4, shvY + 0.9, 0, shvX + 2.4, shvY + 0.9, 2.0, '#cbd5e1', 2);
 
     // 4. VACH SON SA HINH SO 8 / QUY DAO THUC TE NGAY DUOI MAT SAN
     if (track.isDefaultFigure8) {
@@ -2286,13 +2433,13 @@
       }
     }
 
-    // 7. Ve mo hinh DRONE 3D THAT khi o Goc nhin thu 3 (Chase Cam)
-    if (isChase) {
+    // 7. Ve mo hinh DRONE 3D THAT khi o Goc nhin thu 3 (Chase) hoac Goc nhin Thi sinh (VLOS)
+    if (isChase || isVLOS) {
       drawDrone3DModel(drone, p, timeSec, project, drawPoly3D, drawLine3D, ctx);
     }
 
     // 8. Lop phu HUD Hang khong thuc te + Mui ten chi huong ve bai dap H-Pad
-    drawAviationHUD(ctx, w, h, drone, p, isChase, viewYaw);
+    drawAviationHUD(ctx, w, h, drone, p, isChase || isVLOS, viewYaw);
   }
 
   function drawDrone3DModel(drone, p, timeSec, project, drawPoly3D, drawLine3D, ctx) {
@@ -2686,7 +2833,7 @@
     const camPitchDeg = Math.round((camCtrl.pitchOffset * 180) / Math.PI);
     document.getElementById('telAttitude').textContent = `${pDeg}/${rDeg}/${yDeg}°`;
     document.getElementById('telVS').textContent = `${sim.drone.vz >= 0 ? '+' : ''}${sim.drone.vz.toFixed(1)} m/s`;
-    document.getElementById('telXYZ').textContent = `${sim.drone.x.toFixed(1)}, ${sim.drone.y.toFixed(1)}, ${sim.drone.z.toFixed(1)}`;
+    document.getElementById('telXYZ').textContent = `${toSX(sim.drone.x).toFixed(1)}, ${toSY(sim.drone.y).toFixed(1)}, ${sim.drone.z.toFixed(1)}`;
     document.getElementById('telHomeCam').textContent = `${distHome.toFixed(1)}m | ${camPitchDeg}°`;
   }
 
@@ -2991,10 +3138,11 @@
     }
 
     if (d.x < p.activeMarginX || d.x > p.fieldW - p.activeMarginX || d.y < p.activeMarginTop) {
-      return failExam('Vượt ranh giới Geofence sân sát hạch');
+      return failExam('Vượt ranh giới khu thao tác 30x20m');
     }
-    if (d.y > p.safetyLineY) {
-      return failExam('Bay qua Safety Line vào khu vực Phi công / Giám khảo');
+    // Bai H (0;0) nam ngay tren duong do -> cho phep vung tron bai H khong bi loi oan Safety Line
+    if (d.y > p.safetyLineY + 0.6 && distPad > p.hpadSize * 0.65) {
+      return failExam('Bay vượt đường đỏ vào khu vực Thí sinh / SHV');
     }
 
     for (const pyl of track.pylons) {
@@ -3085,9 +3233,9 @@
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
-  // Chuyen che do goc nhin 2D / Split / FPV / Chase (Goc 3)
-  let simViewMode = 'split';
-  let split3DType = 'chase'; // mac dinh cua so 3D hien Goc nhin 3 de thay ro con drone 3D
+  // Chuyen che do goc nhin 2D / Split / VLOS / Chase / FPV
+  let simViewMode = window.innerWidth <= 680 ? 'vlos' : 'split';
+  let split3DType = 'vlos';
 
   function sync3DViewUI() {
     const grid = document.getElementById('simViewportGrid');
@@ -3096,26 +3244,33 @@
     const badge = document.getElementById('badge3DView');
     const btnSplit = document.getElementById('btnToggleSplit3D');
 
+    document.querySelectorAll('#viewModeGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === simViewMode));
     grid.classList.toggle('split', simViewMode === 'split');
-    w2d.classList.toggle('hidden', simViewMode === 'fpv' || simViewMode === 'chase');
+    w2d.classList.toggle('hidden', simViewMode === 'fpv' || simViewMode === 'chase' || simViewMode === 'vlos');
     wfpv.classList.toggle('hidden', simViewMode === '2d');
     btnSplit.style.display = simViewMode === 'split' ? 'inline-flex' : 'none';
 
-    const active3D = simViewMode === 'fpv' ? 'fpv' : simViewMode === 'chase' ? 'chase' : split3DType;
-    badge.textContent = active3D === 'chase' ? 'CHASE CAM • Kéo để xoay cam' : 'FPV CAM • Kéo để xoay gimbal';
-    btnSplit.textContent = split3DType === 'chase' ? '3D: Góc nhìn 3' : '3D: FPV (Góc 1)';
+    const active3D = (simViewMode === 'fpv' || simViewMode === 'chase' || simViewMode === 'vlos') ? simViewMode : split3DType;
+    const labels = {
+      vlos: 'GÓC THÍ SINH (VLOS) • Kéo xoay cam',
+      chase: 'GÓC NHÌN 3 (CHASE) • Kéo xoay cam',
+      fpv: 'FPV (GÓC 1) • Kéo xoay gimbal'
+    };
+    const splitNames = { vlos: '3D: Thí sinh (VLOS)', chase: '3D: Góc nhìn 3', fpv: '3D: FPV (Góc 1)' };
+    badge.textContent = labels[active3D];
+    btnSplit.textContent = splitNames[split3DType];
   }
 
   document.querySelectorAll('#viewModeGroup .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       simViewMode = btn.dataset.view;
-      document.querySelectorAll('#viewModeGroup .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
       sync3DViewUI();
     });
   });
 
   document.getElementById('btnToggleSplit3D').addEventListener('click', () => {
-    split3DType = split3DType === 'chase' ? 'fpv' : 'chase';
+    const cycle = ['vlos', 'chase', 'fpv'];
+    split3DType = cycle[(cycle.indexOf(split3DType) + 1) % cycle.length];
     sync3DViewUI();
   });
 
@@ -3623,7 +3778,7 @@
       drawDrone2D(T, { x: track.hpad.x, y: track.hpad.y, z: 0.2, yaw: -Math.PI / 2, armed: false }, currentProfile, timeSec);
     } else if (activeTab === 'sim') {
       stepSimulation(dt);
-      if (simViewMode !== 'fpv' && simViewMode !== 'chase') {
+      if (simViewMode !== 'fpv' && simViewMode !== 'chase' && simViewMode !== 'vlos') {
         const T = createWorldTransform(simCanvas, currentProfile);
         const windSpd = parseFloat(document.getElementById('windSelect').value) || 0;
         drawFieldBase(T, currentProfile, { timeSec, windSpeed: windSpd });
@@ -3651,7 +3806,7 @@
       }
 
       if (simViewMode !== '2d') {
-        const active3D = simViewMode === 'fpv' ? 'fpv' : simViewMode === 'chase' ? 'chase' : split3DType;
+        const active3D = (simViewMode === 'fpv' || simViewMode === 'chase' || simViewMode === 'vlos') ? simViewMode : split3DType;
         draw3DView(sim.drone, currentProfile, active3D, timeSec);
       }
     } else if (activeTab === 'editor') {
@@ -3713,6 +3868,7 @@
   buildPresetTrack('figure8', currentProfile);
   renderBlueprintSidebar();
   renderSimDroneSpecs();
+  sync3DViewUI();
   resetSimulation(true);
   requestAnimationFrame(mainLoop);
 })();
