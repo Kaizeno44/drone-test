@@ -1306,6 +1306,11 @@
               <span class="phase-tag" data-phase="LANDING">4. Hạ cánh</span>
             </div>
 
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
+              <input id="pilotNameInput" class="text-input" type="text" placeholder="Họ tên thí sinh" value="Thí sinh 01" />
+              <input id="pilotSchoolInput" class="text-input" type="text" placeholder="Trường / Đơn vị" value="HDFPV - STEMDrone" />
+            </div>
+
             <div class="btn-row" style="margin-bottom:10px;">
               <button id="btnArmStart" class="btn btn-ok" style="flex:1;">ARM &amp; Bắt đầu tự lái</button>
             </div>
@@ -1526,13 +1531,24 @@
             </div>
 
             <div class="btn-row" style="margin-bottom:12px;">
+              <button id="btnExportPDF" class="btn btn-ok" style="flex:1;" disabled>In / Xuất PDF</button>
               <button id="btnExportJSON" class="btn btn-primary" style="flex:1;" disabled>Xuất JSON</button>
               <button id="btnExportCSV" class="btn" style="flex:1;" disabled>Xuất CSV</button>
             </div>
 
             <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Danh sách lỗi ghi nhận:</div>
-            <div id="replayEventLog" class="log-list">
+            <div id="replayEventLog" class="log-list" style="margin-bottom:12px;">
               <div class="log-row"><span>Chưa có dữ liệu.</span><span>--</span></div>
+            </div>
+
+            <div style="border-top:1px solid var(--border); padding-top:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:12px; font-weight:600;">Bảng Xếp Hạng (Leaderboard)</span>
+                <button id="btnClearLB" class="btn" style="padding:3px 7px; font-size:10.5px;">Xóa BXH</button>
+              </div>
+              <div id="leaderboardList" class="log-list" style="max-height:175px;">
+                <div class="log-row"><span>Chưa có lượt thi nào được lưu.</span><span>--</span></div>
+              </div>
             </div>
           </div>
         </div>
@@ -3933,7 +3949,11 @@
       function finalizeFlight(passed, summary) {
         const p = currentProfile;
         const avgDev = sim.devSamples > 0 ? sim.devSum / sim.devSamples : 0;
+        const pilotName = (document.getElementById('pilotNameInput')?.value || '').trim() || 'Thí sinh 01';
+        const pilotSchool = (document.getElementById('pilotSchoolInput')?.value || '').trim() || 'Tự do';
         const payload = {
+          pilotName,
+          pilotSchool,
           profile: { ...p },
           trackName: track.name,
           passed,
@@ -3946,12 +3966,49 @@
           recordedAt: new Date().toISOString()
         };
         payload.integrityHash = computeHash(JSON.stringify({
-          s: payload.score, d: payload.duration.toFixed(2), n: payload.samples.length, t: payload.recordedAt
+          p: pilotName, s: payload.score, d: payload.duration.toFixed(2), n: payload.samples.length, t: payload.recordedAt
         }));
         lastCompletedFlight = payload;
+        saveToLeaderboard(payload);
         loadReplayData(payload);
         updatePhaseStepper();
         updateSimHUD();
+      }
+
+      // Bang xep hang cuc bo (localStorage) phuc vu module thi dau STEMDrone
+      const LB_KEY = 'uav_sim_vn_leaderboard_v1';
+      function getLeaderboard() {
+        try { return JSON.parse(localStorage.getItem(LB_KEY) || '[]'); } catch (_) { return []; }
+      }
+      function saveToLeaderboard(item) {
+        const list = getLeaderboard();
+        list.push({
+          pilotName: item.pilotName,
+          pilotSchool: item.pilotSchool,
+          licenseClass: item.profile.licenseClass,
+          score: item.score,
+          duration: Number(item.duration.toFixed(1)),
+          passed: item.passed,
+          hash: item.integrityHash
+        });
+        list.sort((a, b) => (b.score - a.score) || (a.duration - b.duration));
+        try { localStorage.setItem(LB_KEY, JSON.stringify(list.slice(0, 20))); } catch (_) {}
+        renderLeaderboard();
+      }
+      function renderLeaderboard() {
+        const el = document.getElementById('leaderboardList');
+        if (!el) return;
+        const list = getLeaderboard();
+        if (!list.length) {
+          el.innerHTML = `<div class="log-row"><span>Chưa có lượt thi nào được lưu.</span><span>--</span></div>`;
+          return;
+        }
+        el.innerHTML = list.map((r, i) => `
+          <div class="log-row ${r.passed ? 'success' : 'danger'}">
+            <span><b>#${i + 1}</b> ${r.pilotName} <span style="color:var(--muted);">(${r.pilotSchool})</span></span>
+            <span style="font-family:var(--mono); white-space:nowrap;"><b>${r.score}đ</b> • ${formatTime(r.duration)}</span>
+          </div>
+        `).join('');
       }
 
       // Doc tay cam USB (Web Gamepad API - ho tro Xbox/PS va Radio Drone AETR/TAER)
@@ -4738,6 +4795,7 @@
         document.getElementById('replaySlider').disabled = false;
         document.getElementById('replaySlider').max = Math.max(0, data.samples.length - 1);
         document.getElementById('replaySlider').value = replayState.index;
+        document.getElementById('btnExportPDF').disabled = false;
         document.getElementById('btnExportJSON').disabled = false;
         document.getElementById('btnExportCSV').disabled = false;
         document.getElementById('replayIntegrityBadge').textContent = `HASH: ${data.integrityHash}`;
@@ -4854,6 +4912,52 @@
       document.getElementById('btnExportJSON').addEventListener('click', () => {
         if (!lastCompletedFlight) return;
         downloadFile(`flight_log_${lastCompletedFlight.profile.id}_${Date.now()}.json`, JSON.stringify(lastCompletedFlight, null, 2), 'application/json');
+      });
+
+      document.getElementById('btnClearLB').addEventListener('click', () => {
+        try { localStorage.removeItem(LB_KEY); } catch (_) {}
+        renderLeaderboard();
+      });
+
+      document.getElementById('btnExportPDF').addEventListener('click', () => {
+        if (!lastCompletedFlight) return;
+        const d = lastCompletedFlight;
+        const win = window.open('', '_blank', 'width=820,height=920');
+        if (!win) {
+          showToast('Trình duyệt chặn popup in PDF — hãy cho phép popup', 'warn');
+          return;
+        }
+        const evRows = d.events.length
+          ? d.events.map((e, i) => `<tr><td>${i + 1}</td><td>${formatTime(e.t)}</td><td>${e.text}</td></tr>`).join('')
+          : `<tr><td colspan="3" style="text-align:center;">Không ghi nhận lỗi vi phạm</td></tr>`;
+        win.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Biên bản Sát hạch UAV - ${d.pilotName}</title>
+          <style>
+            body{font-family:Arial,sans-serif;color:#111;margin:28px;line-height:1.5;font-size:13px;}
+            h1{font-size:18px;text-align:center;margin:0 0 4px;text-transform:uppercase;}
+            .sub{text-align:center;font-size:12px;color:#444;margin-bottom:18px;}
+            table{width:100%;border-collapse:collapse;margin:12px 0;}
+            th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}
+            th{background:#f1f5f9;}
+            .badge{display:inline-block;padding:4px 12px;font-weight:700;border-radius:4px;color:#fff;background:${d.passed ? '#059669' : '#dc2626'};}
+            .sign{display:grid;grid-template-columns:1fr 1fr;margin-top:32px;text-align:center;}
+            @media print{.no-print{display:none;}}
+          </style></head><body>
+          <div class="no-print" style="text-align:right;margin-bottom:12px;"><button onclick="window.print()" style="padding:7px 14px;cursor:pointer;">In / Lưu thành PDF</button></div>
+          <h1>PHIẾU KẾT QUẢ SÁT HẠCH THỰC HÀNH ĐIỀU KHIỂN UAV</h1>
+          <div class="sub">Tham chiếu: Luật PKND 2024 • Nghị định 288/2025/NĐ-CP • Quyết định 2426/QĐ-BQP</div>
+          <table>
+            <tr><th>Họ tên thí sinh</th><td><b>${d.pilotName}</b></td><th>Trường / Đơn vị</th><td>${d.pilotSchool}</td></tr>
+            <tr><th>Hạng sát hạch</th><td>${d.profile.licenseClass}</td><th>Thiết bị bay</th><td>${d.profile.name}</td></tr>
+            <tr><th>Bài thi sa hình</th><td>${d.trackName} (30m x 20m)</td><th>Thời điểm ghi nhận</th><td>${new Date(d.recordedAt).toLocaleString('vi-VN')}</td></tr>
+            <tr><th>Điểm tổng</th><td><b>${d.score} / 100 điểm</b></td><th>Kết luận</th><td><span class="badge">${d.passed ? 'ĐẠT CHUẨN' : 'KHÔNG ĐẠT'}</span></td></tr>
+            <tr><th>Thời gian bay</th><td>${formatTime(d.duration)}</td><th>Sai lệch quỹ đạo TB</th><td>${d.avgDev.toFixed(2)} m</td></tr>
+            <tr><th>Mã toàn vẹn Log</th><td colspan="3" style="font-family:monospace;">${d.integrityHash} (${d.samples.length} mẫu telemetry @10Hz)</td></tr>
+          </table>
+          <h3 style="margin:14px 0 6px;font-size:14px;">Chi tiết nhật ký sự kiện &amp; lỗi vi phạm</h3>
+          <table><thead><tr><th style="width:45px;">STT</th><th style="width:90px;">Mốc giây</th><th>Nội dung ghi nhận</th></tr></thead><tbody>${evRows}</tbody></table>
+          <div class="sign"><div><b>THÍ SINH DỰ THI</b><br/><br/><br/>${d.pilotName}</div><div><b>SÁT HẠCH VIÊN / GIÁM SÁT VIÊN</b><br/><br/><br/>(Ký, ghi rõ họ tên)</div></div>
+          </body></html>`);
+        win.document.close();
       });
 
       document.getElementById('btnExportCSV').addEventListener('click', () => {
@@ -5006,6 +5110,7 @@
       buildPresetTrack('figure8', currentProfile);
       renderBlueprintSidebar();
       renderSimDroneSpecs();
+      renderLeaderboard();
       sync3DViewUI();
       resetSimulation(true);
       requestAnimationFrame(mainLoop);
