@@ -303,8 +303,8 @@
       min-width: 0;
       display: grid;
       grid-template-columns: 1fr;
-      min-height: 300px;
-      max-height: 62vh;
+      min-height: 270px;
+      max-height: 52vh;
       background: #090c10;
     }
 
@@ -751,13 +751,43 @@
       color: #ffffff;
     }
 
+    .sub-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: #0d1118;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px;
+      margin-bottom: 10px;
+    }
+
+    .sub-tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 5px;
+      padding: 6px 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sub-tab-btn.active {
+      background: var(--surface-hover);
+      color: #ffffff;
+    }
+
+    .sub-pane { display: none; }
+    .sub-pane.active { display: block; }
+
     /* Cum dieu khien Joystick Mode 2 */
     .stick-deck {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 14px 18px;
+      gap: 12px;
+      padding: 10px 16px;
       background: var(--bg-elev);
       border-top: 1px solid var(--border);
       user-select: none;
@@ -780,8 +810,8 @@
     }
 
     .stick-base {
-      width: 114px;
-      height: 114px;
+      width: 100px;
+      height: 100px;
       border-radius: 50%;
       background: radial-gradient(circle at 50% 50%, #151c28 0%, #0b0f16 74%);
       border: 1.5px solid rgba(148, 163, 184, 0.25);
@@ -1265,7 +1295,8 @@
 
         <div class="box">
           <div class="box-head">
-            <div class="box-title">Trình tự bài thi thực hành</div>
+            <div class="box-title">Bảng điều khiển &amp; Thông số</div>
+            <span id="simDroneTag" class="tag">RtR Hera</span>
           </div>
           <div class="box-body">
             <div class="phase-row" id="phaseStepper">
@@ -1275,27 +1306,35 @@
               <span class="phase-tag" data-phase="LANDING">4. Hạ cánh</span>
             </div>
 
-            <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Kiểm tra tiền bay (Checklist)</div>
-            <div class="check-list">
-              <label class="check-item"><input type="checkbox" class="chk-pre" checked /> Khớp cánh, cánh quạt và dung
-                lượng pin (&gt;95%)</label>
-              <label class="check-item"><input type="checkbox" class="chk-pre" checked /> Khóa GPS/RTK và ranh giới
-                Geofence</label>
-              <label class="check-item"><input type="checkbox" class="chk-pre" checked /> Kiểm tra gió sân và vùng bay
-                không có người</label>
-            </div>
-            <div class="btn-row" style="margin-bottom:12px;">
+            <div class="btn-row" style="margin-bottom:10px;">
               <button id="btnArmStart" class="btn btn-ok" style="flex:1;">ARM &amp; Bắt đầu tự lái</button>
             </div>
 
-            <div style="border-top:1px solid var(--border); padding-top:10px; margin-bottom:10px;">
+            <div class="sub-tabs" id="simSubTabs">
+              <button class="sub-tab-btn active" data-sub="telemetry">Thông số</button>
+              <button class="sub-tab-btn" data-sub="settings">Cài đặt</button>
+              <button class="sub-tab-btn" data-sub="logs">Nhật ký (<span id="liveErrorCount">0 lỗi</span>)</button>
+            </div>
+
+            <!-- SUB-TAB 1: THONG SO DRONE & TELEMETRY (Hien ngay khong can cuon) -->
+            <div class="sub-pane active" id="sub-telemetry">
+              <div id="simDroneSpecs" class="spec-grid" style="margin-bottom:8px;"></div>
+              <div class="spec-grid" style="margin-bottom:0;">
+                <div class="spec-cell"><span>Tư thế (P / R / Y)</span><strong id="telAttitude">0 / 0 / 0°</strong></div>
+                <div class="spec-cell"><span>Tốc độ leo (V/S)</span><strong id="telVS">0.0 m/s</strong></div>
+                <div class="spec-cell"><span>Tọa độ (X, Y, Z)</span><strong id="telXYZ">0.0, 0.0, 0.0</strong></div>
+                <div class="spec-cell"><span>Cách H-Pad / Cam</span><strong id="telHomeCam">0.0m | 0°</strong></div>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 2: CAI DAT BAY, THOI TIET, CHECKLIST & TAY CAM -->
+            <div class="sub-pane" id="sub-settings">
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                 <div>
-                  <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Chế độ bay (FC
-                    Mode)</label>
+                  <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Chế độ bay</label>
                   <select id="flightModeSelect" class="ctrl-select" style="width:100%;">
                     <option value="gps" selected>GPS Hold (Tự phanh)</option>
-                    <option value="angle">Angle / Stabilize (Quán tính thật)</option>
+                    <option value="angle">Angle (Quán tính thật)</option>
                   </select>
                 </div>
                 <div>
@@ -1316,50 +1355,35 @@
                   <option value="storm">Giông &amp; Gió giật (Nhiễu động mạnh)</option>
                 </select>
               </div>
-              <div>
-                <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Hệ quy chiếu điều
-                  khiển</label>
-                <select id="controlFrameSelect" class="ctrl-select" style="width:100%; margin-bottom:8px;">
-                  <option value="drone_cam" selected>Theo hướng Camera / Mũi Drone (Chuẩn drone thật)</option>
-                  <option value="camera">Theo hướng nhìn màn hình (VLOS)</option>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Hệ quy chiếu điều khiển</label>
+                <select id="controlFrameSelect" class="ctrl-select" style="width:100%;">
+                  <option value="nose" selected>Theo mũi Drone (Chuẩn thực tế / Gimbal độc lập)</option>
+                  <option value="camera">Theo hướng nhìn Camera hiện tại</option>
                   <option value="field">Cố định theo mặt sân 2D</option>
                 </select>
               </div>
-              <div>
-                <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Map trục tay cầm
-                  USB</label>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:11px; color:var(--muted); display:block; margin-bottom:3px;">Map trục tay cầm USB</label>
                 <select id="gamepadMapSelect" class="ctrl-select" style="width:100%;">
                   <option value="gamepad" selected>Tay cầm Xbox / PS (Mode 2)</option>
                   <option value="aetr">Radio Drone AETR (EdgeTX / RadioMaster)</option>
                   <option value="taer">Radio Drone TAER (Spektrum / FrSky)</option>
                 </select>
-                <div id="gamepadDebug"
-                  style="font-family:var(--mono); font-size:10px; color:var(--muted); margin-top:4px;">
-                  Chưa nhận tín hiệu USB (gạt cần hoặc bấm nút trên tay cầm)
+                <div id="gamepadDebug" style="font-family:var(--mono); font-size:10px; color:var(--muted); margin-top:4px;">
+                  Cắm USB -&gt; bấm 1 nút trên tay cầm để kích hoạt
                 </div>
               </div>
-            </div>
-
-            <div style="border-top:1px solid var(--border); padding-top:10px; margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <span style="font-size:12px; font-weight:600;">Thông số Drone &amp; Telemetry</span>
-                <span id="simDroneTag" class="tag">RtR Hera</span>
-              </div>
-              <div id="simDroneSpecs" class="spec-grid" style="margin-bottom:6px;"></div>
-              <div class="spec-grid" style="margin-bottom:0;">
-                <div class="spec-cell"><span>Tư thế (P / R / Y)</span><strong id="telAttitude">0 / 0 / 0°</strong></div>
-                <div class="spec-cell"><span>Tốc độ leo (V/S)</span><strong id="telVS">0.0 m/s</strong></div>
-                <div class="spec-cell"><span>Tọa độ (X, Y, Z)</span><strong id="telXYZ">20.0, 17.5, 0.0</strong></div>
-                <div class="spec-cell"><span>Cách H-Pad / Cam</span><strong id="telHomeCam">0.0m | 0°</strong></div>
+              <div class="check-list" style="margin-bottom:0;">
+                <label class="check-item"><input type="checkbox" class="chk-pre" checked /> Pin (&gt;95%) &amp; khớp cánh an toàn</label>
+                <label class="check-item"><input type="checkbox" class="chk-pre" checked /> Khóa GPS/RTK &amp; Geofence 30x20m</label>
+                <label class="check-item"><input type="checkbox" class="chk-pre" checked /> Vùng bay không có người</label>
               </div>
             </div>
 
-            <div style="border-top:1px solid var(--border); padding-top:10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <span style="font-size:12px; font-weight:600;">Nhật ký sự kiện</span>
-                <span id="liveErrorCount" class="tag">0 lỗi</span>
-              </div>
-              <div id="liveEventLog" class="log-list">
+            <!-- SUB-TAB 3: NHAT KY SU KIEN & LOI -->
+            <div class="sub-pane" id="sub-logs">
+              <div id="liveEventLog" class="log-list" style="max-height:280px;">
                 <div class="log-row"><span>Sẵn sàng. Chọn ARM hoặc Bay mẫu.</span><span>00:00</span></div>
               </div>
             </div>
@@ -4082,12 +4106,8 @@
             ax = rollIn * p.maxAccelXY;
             ay = -pitchIn * p.maxAccelXY;
           } else {
-            const active3DNow = (simViewMode === 'fpv' || simViewMode === 'chase' || simViewMode === 'vlos') ? simViewMode : split3DType;
             let refYaw = d.yaw;
-            if (frame === 'drone_cam') {
-              // Luon di chuyen theo dung huong mui/camera cua con drone (xoay A/D hoac xoay cam FPV/Chase deu an theo)
-              refYaw = d.yaw + ((active3DNow === 'fpv' || active3DNow === 'chase') ? camCtrl.yawOffset : 0);
-            } else if (frame === 'camera') {
+            if (frame === 'camera') {
               refYaw = simViewMode === '2d' ? -Math.PI / 2 : lastViewYaw;
             }
             const fwd = pitchIn * p.maxAccelXY;
@@ -4123,11 +4143,13 @@
           d.vy = (d.vy / spd) * p.maxSpeedXY;
         }
 
-        // Hieu ung dem mat dat (Ground Effect khi z < 1.0m) + tac dong mua/giong len luc nang
+        // Hieu ung dem mat dat (Ground Effect), mua/giong & sut luc nang cos(tilt) khi bay che do Angle
         const weatherZ = document.getElementById('weatherSelect') ? document.getElementById('weatherSelect').value : 'sunny';
         const weatherLift = weatherZ === 'rain' ? -0.18 : weatherZ === 'storm' ? Math.sin(sim.elapsed * 3.4) * 0.45 - 0.15 : 0;
+        const tiltAngle = Math.hypot(d.pitchAngle, d.rollAngle);
+        const tiltDrop = fcMode === 'angle' ? -(1 - Math.cos(tiltAngle)) * 6.8 : 0;
         const groundEffect = d.z < 1.0 && throttle > -0.2 ? (1.0 - d.z) * 0.35 : 0;
-        const az = throttle * p.maxAccelZ + groundEffect + weatherLift - d.vz * p.dragZ;
+        const az = throttle * p.maxAccelZ + groundEffect + weatherLift + tiltDrop - d.vz * p.dragZ;
         d.vz += az * dt;
 
         d.x += d.vx * dt;
@@ -4851,6 +4873,14 @@
           setTimeout(() => drawAltitudeChart(lastCompletedFlight), 30);
         }
       }
+
+      document.querySelectorAll('#simSubTabs .sub-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.sub;
+          document.querySelectorAll('#simSubTabs .sub-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('.sub-pane').forEach((p) => p.classList.toggle('active', p.id === `sub-${id}`));
+        });
+      });
 
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
